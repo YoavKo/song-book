@@ -28,3 +28,10 @@ def test_counts_skip_bar_lines():
 
 def test_wrapped_ltr():
     assert strum.strum_tex("D").startswith(r"\LR{")
+
+
+def test_group_gap_token():
+    assert strum.parse("D D, D U") == ["D", "D", ",", "D", "U"]
+    tex = strum.strum_tex("D D , D U")
+    assert "{1}" not in tex            # no counts for grouped patterns
+    assert tex.count("->") == 4

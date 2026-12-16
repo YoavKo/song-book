@@ -26,10 +26,13 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .arrows import read_arrows
 from .rtl import add_marks, strip_marks
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 MC_FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
+A_BLIP = "{http://schemas.openxmlformats.org/drawingml/2006/main}blip"
+R_EMBED = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed"
 
 HEBREW = re.compile(r"[֐-׿]")
 # Credit line: starts with a credit word (optionally combined: "מילים ולחן"), then ":" or a dash
@@ -80,17 +83,44 @@ def _para_text(p: ET.Element) -> str:
     return "".join(out)
 
 
+def _blips(el: ET.Element) -> list[str]:
+    """Relationship ids of pictures in an element (skipping mc:Fallback copies)."""
+    out = []
+    for ch in el:
+        if ch.tag == MC_FALLBACK:
+            continue
+        if ch.tag == A_BLIP and ch.get(R_EMBED):
+            out.append(ch.get(R_EMBED))
+        out.extend(_blips(ch))
+    return out
+
+
 def docx_lines(path: str | Path) -> list[str]:
     """All text lines of the document body, in reading order (tables and textboxes included)."""
+    return read_docx(path)[0]
+
+
+def read_docx(path: str | Path) -> tuple[list[str], list[tuple[int, str]]]:
+    """Text lines in reading order, and pictures as (line index, media path in the zip)."""
     with zipfile.ZipFile(path) as z:
         root = ET.fromstring(z.read("word/document.xml"))
+        try:
+            rels_xml = z.read("word/_rels/document.xml.rels").decode("utf-8")
+        except KeyError:
+            rels_xml = ""
+    rels = {m.group(1): m.group(2) for m in
+            re.finditer(r'Id="(rId\d+)"[^>]*?Target="([^"]+)"', rels_xml)}
     lines: list[str] = []
+    pictures: list[tuple[int, str]] = []
 
     def walk(el: ET.Element) -> None:
         for ch in el:
             if ch.tag == MC_FALLBACK:
                 continue
             if ch.tag == W + "p":
+                for rid in _blips(ch):
+                    if rid in rels:
+                        pictures.append((len(lines), "word/" + rels[rid]))
                 lines.extend(_para_text(ch).split("\n"))
                 # textboxes anchored in this paragraph come after it
                 for tb in ch.iter(W + "txbxContent"):
@@ -100,7 +130,7 @@ def docx_lines(path: str | Path) -> list[str]:
 
     walk(root.find(W + "body"))
     # the docx has invisible LRM/RLM marks inside chord lines; drop them
-    return [strip_marks(l).rstrip() for l in lines]
+    return [strip_marks(l).rstrip() for l in lines], pictures
 
 
 # ---------------------------------------------------------------- line classification
@@ -174,6 +204,10 @@ class DraftSong:
     credits: dict[str, str] = field(default_factory=dict)
     body: list[str] = field(default_factory=list)       # raw lines after the credits
     index: int = 0
+    start: int = 0                                      # line range of the song in the docx
+    end: int = 0
+    strums: list[str] = field(default_factory=list)     # patterns read from arrow pictures
+    strum_notes: list[str] = field(default_factory=list)
 
 
 CREDIT_WORDS = {"מילים": "מילים", "לחן": "לחן", "ביצוע": "ביצוע", "שירה": "ביצוע", "עיבוד": "עיבוד"}
@@ -259,7 +293,7 @@ def split_songs(lines: list[str]) -> list[DraftSong]:
     songs: list[DraftSong] = []
     for n, (start, title, extra, g) in enumerate(heads):
         end = heads[n + 1][0] if n + 1 < len(heads) else len(lines)
-        song = DraftSong(title=title, index=n + 1)
+        song = DraftSong(title=title, index=n + 1, start=start, end=end)
         for j in g:
             if is_credit(stripped[j]):
                 parse_credit(stripped[j], song.credits)
@@ -321,6 +355,9 @@ def song_to_cho(song: DraftSong) -> str:
     for h in song.header:
         out.append(f"{{הערה: {h}}}")          # capo notes ("גשר 3"), performer, tempo...
     out.append("{שפה: עברית}")
+    for pat in song.strums:
+        out.append(f"{{פריטה: {pat}}}")
+    out.extend(song.strum_notes)
     out.append("")
     out.extend(body_to_cho([l.strip() for l in song.body]))
     text = "\n".join(out)
@@ -432,11 +469,34 @@ def import_docx(docx: str | Path, out_dir: str | Path) -> list[Path]:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
-    for song in split_songs(docx_lines(docx)):
-        path = out_dir / f"{song.index:03d}-{slug(song.title)}.cho"
-        path.write_text(song_to_cho(song), encoding="utf-8")
-        written.append(path)
+    lines, pictures = read_docx(docx)
+    with zipfile.ZipFile(docx) as z:
+        for song in split_songs(lines):
+            add_picture_strums(song, pictures, z)
+            path = out_dir / f"{song.index:03d}-{slug(song.title)}.cho"
+            path.write_text(song_to_cho(song), encoding="utf-8")
+            written.append(path)
     return written
+
+
+def add_picture_strums(song: DraftSong, pictures: list[tuple[int, str]], z: zipfile.ZipFile) -> None:
+    """Read strum arrows from the song's pictures into song.strums."""
+    for line, media in pictures:
+        if not song.start <= line < song.end:
+            continue
+        try:
+            res = read_arrows(z.read(media))
+        except Exception as e:                      # not an image Pillow can read
+            song.strum_notes.append(f"# picture {media}: not read ({type(e).__name__})")
+            continue
+        if res.arrows < 2:
+            continue
+        song.strums.append(res.pattern)
+        other = res.skipped + res.chevrons
+        note = f"# strum from picture {media}"
+        if other:
+            note += f"; {other} other marks skipped (brackets, curves, V, text): check the picture"
+        song.strum_notes.append(note)
 
 
 def main(argv: list[str]) -> int:

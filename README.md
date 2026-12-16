@@ -87,7 +87,34 @@ python3 -m songbook.rtl --remove songs/   # take them out
 
 The marks only affect how editors show the file; the parser ignores them. To type one by hand in a GTK editor such as xed: `Ctrl+Shift+U`, then `200f`, then `Space`.
 
-See `songs/` for examples (`songs/hava-nagila.cho` uses the Hebrew tags).
+See `songs/` for examples.
+
+#### Hebrew example
+
+[`songs/hava-nagila.cho`](songs/hava-nagila.cho), written with the Hebrew tags only:
+
+```
+{כותרת: הבה נגילה}
+{מילים: עממי}
+{לחן: עממי}
+{שפה: עברית}
+{פריטה: D X D U X U D U}
+
+{תחילת בית}
+[Am]הבה נגילה [E]הבה נגילה
+[Am]הבה נגילה ו[E]נשמחה
+{סוף בית}
+
+{תחילת פזמון}
+[Dm]עורו אחים [Am]בלב שמח
+{סוף פזמון}
+
+{הערה: חוזרים מההתחלה}
+```
+
+In the PDF (right to left; chord names, diagrams and strum arrows stay left to right):
+
+<img src="docs/example/hava-nagila.png" alt="הבה נגילה rendered right to left: title, credits, verse and chorus with chords over the words, Dm/E/Am chord diagrams, and the strum arrows" width="360">
 
 ## Tests
 
