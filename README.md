@@ -2,7 +2,7 @@
 
 Generate a printable PDF songbook from a directory of plain-text song files. Supports Hebrew and English lyrics, guitar chords over the words, chord diagrams, and strumming-pattern arrows.
 
-> Status: planning. See [PLAN.md](PLAN.md) for the design and phases.
+> Status: working prototype (parser, chord diagrams, strum arrows, docx importer). See [PLAN.md](PLAN.md) for the design and phases.
 
 ## How it works
 
@@ -11,7 +11,15 @@ Generate a printable PDF songbook from a directory of plain-text song files. Sup
 3. Get a PDF typeset with LaTeX, based on [great-latex-songbook](https://github.com/jpesce/great-latex-songbook).
 
 ```bash
-songbook build ./songs -o book.pdf
+songbook build ./songs -o book.pdf        # planned CLI
+```
+
+Until the `songbook build` command exists, the prototype builds `prototype/proto.pdf`:
+
+```bash
+python3 prototype/build_proto.py songs/                 # one column, each song on its own page
+python3 prototype/build_proto.py songs/ --columns 2     # lyrics in 2 (or 3) columns
+python3 prototype/build_proto.py songs/ --continuous   # no page break between songs
 ```
 
 ## Song file example
@@ -29,7 +37,13 @@ songbook build ./songs -o book.pdf
 {end_of_verse}
 ```
 
-Metadata: `title` (required), `subtitle`, `lyricist`, `composer`, `performer` (or `artist`), `key`, `capo`, `tempo`, `time`, `lang` (`he` or `en`; detected from the lyrics if left out).
+In the PDF this song looks like this:
+
+<img src="docs/example/example-song.png" alt="Example Song rendered: title, credits, chords over the lyrics, guitar chord diagrams for Am, F, C and G, and the strum arrows" width="420">
+
+(Source: [docs/example/example-song.cho](docs/example/example-song.cho).)
+
+Metadata: `title` (required), `subtitle`, `lyricist`, `composer`, `performer` (or `artist`), `key`, `capo`, `tempo`, `time`, `lang` (`he` or `en`; detected from the lyrics if left out), `columns` (`1`, `2` or `3`: lyrics columns for this song, overriding the book's `--columns`).
 
 Sections: `{start_of_verse}` … `{end_of_verse}`, the same for `chorus`, `bridge`, `intro`, `outro`; short forms `{sov}`/`{eov}`, `{soc}`/`{eoc}`, `{sob}`/`{eob}`. Lines outside a section become verses, split on blank lines. `{chorus}` marks a chorus repeat. `{comment: ...}` prints a note. Lines starting with `#` are ignored.
 
@@ -53,6 +67,7 @@ Every tag also has a Hebrew name, so a Hebrew song can be written entirely in He
 | `{שפה: עברית}` / `{שפה: אנגלית}` | `{lang: he}` / `{lang: en}` |
 | `{פריטה: D U ...}` | `{strum: D U ...}` |
 | `{הערה: ...}` | `{comment: ...}` |
+| `{עמודות: 2}` | `{columns: 2}` |
 | `{תחילת בית}` … `{סוף בית}` | `{start_of_verse}` … `{end_of_verse}` |
 | `{תחילת פזמון}` … `{סוף פזמון}` | `{start_of_chorus}` … `{end_of_chorus}` |
 | `{תחילת גשר}` … `{סוף גשר}` | `{start_of_bridge}` … `{end_of_bridge}` |
@@ -91,7 +106,8 @@ python3 tests/run.py
 - [x] LaTeX prototype (Hebrew + English)
 - [x] Parser and model
 - [x] Chord diagrams and strumming arrows
-- [ ] Docx importer (`tools/import_docx.py`)
+- [x] Docx importer, text and chords (`python3 -m songbook.docx_import file.docx`)
+- [ ] Docx importer: strumming arrows drawn as ink
 - [ ] Web page: upload songs, download the PDF
 
 ## License

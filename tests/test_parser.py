@@ -141,3 +141,9 @@ def test_rtl_marks_ignored_by_parser():
     assert marked.count(RLM) == 4          # every line with Hebrew, tags included
     assert add_marks(marked) == marked     # idempotent
     assert parse_song(marked) == parse_song(text)
+
+
+def test_columns_directive():
+    assert parse_song("{title: T}\n{columns: 2}\nla\n").meta["columns"] == "2"
+    assert parse_song("{כותרת: ש}\n{עמודות: 3}\nלה\n").meta["columns"] == "3"
+    raises(lambda: parse_song("{title: T}\n{columns: 4}\n"), ":2:", "columns must be")

@@ -18,3 +18,6 @@ __pycache__/
 *.xdv
 .texmf/
 prototype/*.pdf
+
+# Imported songs (copyrighted lyrics, keep out of the public repo)
+imported/

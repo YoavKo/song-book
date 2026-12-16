@@ -136,3 +136,22 @@ song-book/
 - Tests: `python3 tests/run.py` (no pytest needed).
 
 - Hebrew directive names (`{כותרת}`, `{מילים}`, `{לחן}`, `{ביצוע}`, `{פריטה}`, `{תחילת בית}`/`{סוף בית}`, ...) map to the ChordPro names; full table in README. Error messages still name the English directive.
+
+## Phase 6 progress (docx importer)
+
+- `songbook/docx_import.py` (`python3 -m songbook.docx_import songs-book-2026-11.docx [out_dir]`, default `imported/`, gitignored because the lyrics are copyrighted). Reads the docx XML directly (no extra packages).
+- Result on `songs-book-2026-11.docx`: 441 draft songs, all parse, and the whole set builds into one PDF (about 711 pages).
+- Song split: a song starts at its header markers: credit lines in any order (`מילים: X`, `מילים ולחן: X`, `לחן , מילים ושירה – X`, `X – שירה , מילים ולחן`) or a capo line (`גשר 3`). The title is the line above them; lines with Latin letters or `!` above it become notes. Title text in front of a capo note (`סתם -( גשר 3)`) is used as the title.
+- Chord lines: `!` bar marks, `.`/`…` fillers, stray niqqud and invisible LRM marks are dropped; glued chords (`FDm`, `2/4B7`) are split; a line counts as chords when 70%+ of it is chord names. Chords snap to the nearest word start of the lyric line below.
+- `פזמון`: the first label with lines under it opens the chorus; later ones are "repeat the chorus".
+- Kept as notes: time changes (`2/4`), repeats (`x4`), fingerpicking (`pimi aimi`), capo notes. Typed strum patterns kept as `# strum-raw:`. Anything else unrecognized is kept as `# raw:` (about 230 lines across the book) for manual review.
+- Chord shapes added for the docx: dim (`B0`, `Bdim`), m7b5, 6, m6, 9, aug (`5+`), sus4 (`B4`), power chords.
+- Renderer fixes found by building all songs: two chords in one word (`^-{F}la ^{Dm}x`), chord with no text after it, chord names wrapped in `\\LR{}` so `Dm6` doesn't print as `6Dm` in Hebrew, Latin runs in notes kept LTR, MusiXTeX fonts needed for chord symbols.
+- Not done yet: strumming arrows drawn as ink in the docx (`word/ink/*.xml`).
+- Open question: `גשר N` in headers looks like capo position. Confirm, then map it to `{קאפו: N}`.
+
+## Layout options
+
+- Lyrics columns: book default `--columns 1|2|3`; per song `{columns: N}` / `{עמודות: N}` overrides it. Uses `multicol`; Hebrew songs use `\RTLmulticolcolumns` so the first column is on the right. `leadsheets` measuring is disabled (`disable-measuring`), because it boxes each song and `multicols` cannot run inside a box.
+- Each song starts on a new page (`\clearpage`); `--continuous` turns this off.
+- Full imported book: 893 pages in one column, 583 in two.

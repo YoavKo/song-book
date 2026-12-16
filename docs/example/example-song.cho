@@ -1,0 +1,10 @@
+{title: Example Song}
+{lyricist: Jane Doe}
+{composer: John Roe}
+{performer: The Band}
+{lang: en}
+{strum: D D U - U D U}
+
+{start_of_verse}
+[Am]Hello [F]world, [C]this is a [G]song
+{end_of_verse}

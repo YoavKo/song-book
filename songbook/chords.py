@@ -1,7 +1,7 @@
 """Guitar chord shapes and LaTeX (guitarchordschemes) diagram generation.
 
 A shape is a tuple of 6 ints, low E string -> high e string.
--1 = muted, 0 = open, n>0 = fret n.
+-1 = muted, 0 = open, n>0 = fret n. (Movable templates use None for muted.)
 """
 from __future__ import annotations
 
@@ -23,24 +23,39 @@ OPEN_SHAPES: dict[str, str] = {
     "Amaj7": "x02120",
     "Asus2": "x02200", "Asus4": "x02230", "Dsus2": "xx0230", "Dsus4": "xx0233",
     "Esus4": "022200",
-    "Dm6": "xx0201", "Am6": "x02212", "E7sus4": "020200",
+    "Dm6": "xx0201", "Am6": "x02212", "Em6": "022020", "E7sus4": "020200",
+    "G6": "320000", "E6": "022120", "D9": "x5455x",
     "F": "133211", "Bm": "x24432", "B": "x24442",
+    "Bm7b5": "x2323x", "F#m7b5": "2x221x",
 }
 
-# Movable shapes: (root string 6 or 5, offsets relative to the root fret).
+X = None  # muted string in a movable shape
+
+# Movable shapes: offsets relative to the root fret, low E -> high e.
 # E-shape: root on the 6th string; A-shape: root on the 5th string.
 _E = {
     "": (0, 2, 2, 1, 0, 0), "m": (0, 2, 2, 0, 0, 0), "7": (0, 2, 0, 1, 0, 0),
     "m7": (0, 2, 0, 0, 0, 0), "maj7": (0, 2, 1, 1, 0, 0),
-    "sus4": (0, 2, 2, 2, 0, 0),
+    "sus4": (0, 2, 2, 2, 0, 0), "6": (0, 2, 2, 1, 2, 0), "m6": (0, 2, 2, 0, 2, 0),
+    "dim": (0, 1, 2, 0, 2, 0), "aug": (0, 3, 2, 1, 1, 0), "5": (0, 2, 2, X, X, X),
 }
 _A = {
-    "": (-1, 0, 2, 2, 2, 0), "m": (-1, 0, 2, 2, 1, 0), "7": (-1, 0, 2, 0, 2, 0),
-    "m7": (-1, 0, 2, 0, 1, 0), "maj7": (-1, 0, 2, 1, 2, 0),
-    "sus4": (-1, 0, 2, 2, 3, 0),
+    "": (X, 0, 2, 2, 2, 0), "m": (X, 0, 2, 2, 1, 0), "7": (X, 0, 2, 0, 2, 0),
+    "m7": (X, 0, 2, 0, 1, 0), "maj7": (X, 0, 2, 1, 2, 0),
+    "sus4": (X, 0, 2, 2, 3, 0), "sus2": (X, 0, 2, 2, 0, 0),
+    "6": (X, 0, 2, 2, 2, 2), "m6": (X, 0, 2, 2, 1, 2),
+    "9": (X, 0, -1, 0, 0, 0), "m7b5": (X, 0, 1, 0, 1, X),
+    "dim": (X, 0, 1, 2, 1, 2), "aug": (X, 0, 3, 2, 2, 1), "5": (X, 0, 2, 2, X, X),
 }
 
-_ALIASES = {"E4": "Esus4", "A4": "Asus4", "D4": "Dsus4", "min": "m", "M7": "maj7"}
+_ALIASES = {"E4": "Esus4", "A4": "Asus4", "D4": "Dsus4"}
+# Chord-quality spellings -> canonical quality. "0" / "°" is the diminished sign;
+# dim chords are drawn with the full diminished-7th shape, as songbooks usually do.
+_QUAL_ALIASES = {
+    "min": "m", "M7": "maj7", "4": "sus4", "sus": "sus4",
+    "0": "dim", "°": "dim", "dim7": "dim", "07": "dim", "o": "dim",
+    "+": "aug", "5+": "aug", "aug5": "aug", "m7-5": "m7b5", "ø": "m7b5",
+}
 
 
 def _parse(name: str) -> tuple[int, str]:
@@ -52,33 +67,43 @@ def _parse(name: str) -> tuple[int, str]:
     return pc, qual
 
 
-def _shift(shape: tuple[int, ...], fret: int) -> tuple[int, ...]:
-    return tuple(-1 if f == -1 else f + fret for f in shape)
+def _shift(shape: tuple, fret: int) -> tuple[int, ...] | None:
+    """Move a shape to a root fret; None if it would need a fret below 0."""
+    if any(f is not None and f + fret < 0 for f in shape):
+        fret += 12
+    return tuple(-1 if f is None else f + fret for f in shape)
+
+
+def _parse_open(s: str) -> tuple[int, ...]:
+    return tuple(-1 if c == "x" else int(c) for c in s)
 
 
 def shape_for(name: str) -> tuple[int, ...] | None:
-    """Return the 6-string shape for a chord name, or None if unknown.
+    """Return the 6-string shape (-1 muted, 0 open, n fret) for a chord name, or None.
 
     Slash chords (G/B) use the shape of the part before the slash.
     """
     name = name.split("/")[0]
     name = _ALIASES.get(name, name)
     if name in OPEN_SHAPES:
-        return tuple(-1 if c == "x" else int(c) for c in OPEN_SHAPES[name])
+        return _parse_open(OPEN_SHAPES[name])
     try:
         pc, qual = _parse(name)
     except ValueError:
         return None
-    qual = _ALIASES.get(qual, qual)
+    qual = _QUAL_ALIASES.get(qual, qual)
+    canon = (name[:2] if len(name) > 1 and name[1] in "#b" else name[0]) + qual
+    if canon in OPEN_SHAPES:
+        return _parse_open(OPEN_SHAPES[canon])
     cands = []
     if qual in _E:
         cands.append(_shift(_E[qual], (pc - NOTE_PC["E"]) % 12))
     if qual in _A:
-        a = _shift(_A[qual], (pc - NOTE_PC["A"]) % 12)
-        cands.append(a)
+        cands.append(_shift(_A[qual], (pc - NOTE_PC["A"]) % 12))
     if not cands:
         return None
-    return min(cands, key=lambda s: min(f for f in s if f > 0) if any(f > 0 for f in s) else 0)
+    # prefer the shape that sits lowest on the neck
+    return min(cands, key=lambda s: max(s))
 
 
 SCHEME_SETUP = (

@@ -5,6 +5,7 @@ Supported:
     {subtitle: ...} / {st: ...}
     {lyricist: ...} {composer: ...} {performer: ...} (alias {artist: ...})
     {key: ...} {capo: ...} {tempo: ...} {time: ...}
+    {columns: 1|2|3}                  lyrics in columns (overrides the book default)
     {lang: he|en}                     default: detected from the lyrics
     {strum: D - D U ...}              may appear more than once
     {start_of_verse[: label]} ... {end_of_verse}     also sov/eov
@@ -17,7 +18,7 @@ Supported:
 
 Hebrew directive names work too (spaces or underscores):
     {כותרת} {תת כותרת} {מילים} {לחן} {ביצוע} / {ביצוע מקורי} {סולם} {קאפו}
-    {טמפו} {משקל} {שפה: עברית|אנגלית} {פריטה} {הערה}
+    {טמפו} {משקל} {שפה: עברית|אנגלית} {פריטה} {הערה} {עמודות: 2}
     {תחילת בית} ... {סוף בית}   and the same for פזמון, גשר, פתיחה, סיום, מעבר
     {פזמון}                     "repeat the chorus" marker
 
@@ -53,7 +54,7 @@ HE_DIRECTIVES = {
     "כותרת": "title", "שם": "title", "תת_כותרת": "subtitle",
     "מילים": "lyricist", "לחן": "composer", "ביצוע": "performer", "ביצוע_מקורי": "performer",
     "סולם": "key", "קאפו": "capo", "טמפו": "tempo", "משקל": "time",
-    "שפה": "lang", "פריטה": "strum", "הערה": "comment",
+    "שפה": "lang", "פריטה": "strum", "הערה": "comment", "עמודות": "columns",
     "פזמון": "chorus",
     **{f"תחילת_{he}": f"start_of_{en}" for he, en in HE_SECTIONS.items()},
     **{f"סוף_{he}": f"end_of_{en}" for he, en in HE_SECTIONS.items()},
@@ -68,7 +69,7 @@ def _directive_name(raw: str) -> str:
     return _ALIASES.get(key, key)
 
 
-_META = {"subtitle", "lyricist", "composer", "performer", "key", "capo", "tempo", "time"}
+_META = {"subtitle", "lyricist", "composer", "performer", "key", "capo", "tempo", "time", "columns"}
 
 
 class ParseError(ValueError):
@@ -136,6 +137,10 @@ def parse_song(text: str, source: str | Path = "<string>") -> Song:
                 except ValueError as e:
                     raise ParseError(src, lineno, str(e)) from None
                 strum.append(value)
+            elif name == "columns":
+                if value not in ("1", "2", "3"):
+                    raise ParseError(src, lineno, f"columns must be 1, 2 or 3, got {value!r}")
+                meta[name] = value
             elif name in _META:
                 meta[name] = value
             elif name.startswith("start_of_"):
