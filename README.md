@@ -93,6 +93,8 @@ See `songs/` for examples.
 
 [`songs/hava-nagila.cho`](songs/hava-nagila.cho), written with the Hebrew tags only:
 
+<div dir="rtl">
+
 ```
 {כותרת: הבה נגילה}
 {מילים: עממי}
@@ -111,6 +113,8 @@ See `songs/` for examples.
 
 {הערה: חוזרים מההתחלה}
 ```
+
+</div>
 
 In the PDF (right to left; chord names, diagrams and strum arrows stay left to right):
 
