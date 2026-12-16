@@ -79,6 +79,17 @@ def line_tex(line, chords: bool = True) -> str | None:
     return "".join(parts)
 
 
+def diagrams_tex(chords: list[str], full_row: int = 6, max_row: int = 10) -> str:
+    """Chord diagrams in rows. Up to `full_row` chords keep full size; with more, the
+    diagrams shrink so up to `max_row` share a row (more than that wrap to a new row)."""
+    per = max(full_row, min(len(chords), max_row))
+    scale = min(1.0, (full_row + 0.5) / per)
+    width = f"{0.95 / per:.4f}\\linewidth"      # the spaces between boxes are break points
+    boxes = [r"\parbox[t]{" + width + r"}{\centering\scalebox{" + f"{scale:.2f}" + "}{"
+             + diagram_tex(c) + r"}\vspace{3mm}}" for c in chords]
+    return r"\noindent " + "\n".join(boxes) + r"\par\medskip"
+
+
 def song_tex(song: Song, columns: int = 1, page_break: bool = True, chords: bool = True,
              diagrams: bool = True, strum: bool = True, label: str | None = None) -> str:
     """LaTeX for one song. `columns` is the book default; {columns: N} in the song overrides it.
@@ -115,16 +126,16 @@ def song_tex(song: Song, columns: int = 1, page_break: bool = True, chords: bool
     show_diagrams = diagrams and bool(song.chords)
     show_strum = strum and bool(song.strum)
     if show_diagrams or show_strum:
-        # chord + strum block at the bottom of the song's last page, below a thin line
+        # chord + strum block at the bottom of the song's last page, below a thin line;
+        # a minipage keeps the line, diagrams and arrows together on one page
         out.append(r"\vfill" if page_break else r"\bigskip")
-        out.append(r"\noindent\rule{\linewidth}{0.4pt}\par\medskip")
-    if show_diagrams:
-        boxes = "\n".join(r"\parbox[t]{2.4cm}{\centering " + diagram_tex(c) + r"\vspace{4mm}}"
-                          for c in song.chords)
-        out.append(r"\noindent\hspace*{0.5cm}" + boxes + r"\par\medskip")
-    for pat in (song.strum if strum else []):
-        out.append(r"\noindent\hspace*{0.5cm}{\small\sffamily\bfseries " + lab["strum"] + r"}\quad "
-                   + strum_tex(pat) + r"\par\medskip")
+        out.append(r"\noindent\begin{minipage}{\linewidth}\rule{\linewidth}{0.4pt}\par\medskip")
+        if show_diagrams:
+            out.append(diagrams_tex(song.chords))
+        for pat in (song.strum if strum else []):
+            out.append(r"\noindent\hspace*{0.5cm}{\small\sffamily\bfseries " + lab["strum"] + r"}\quad "
+                       + strum_tex(pat) + r"\par\medskip")
+        out.append(r"\end{minipage}")
     if label:
         out.append(f"\\label{{{label}-end}}")    # last page of the song (for --fit-columns)
     out.append(r"\clearpage" if page_break else r"\bigskip")

@@ -160,3 +160,4 @@ song-book/
 - `--auto-columns` (`--long 24`, `--very-long 48`): columns by lyric line count; song tags override. On the imported book: 187 songs in 1 column, 229 in 2, 25 in 3.
 - Chord diagrams and strum arrows sit at the bottom of the song's last page (`\vfill`), under a thin rule; with `--continuous` they follow the lyrics after a `\bigskip`.
 - `--fit-columns`: three measuring builds (1/2/3 columns, run in parallel) with `\label{song:N}` / `\label{song:N-end}`; pages per song read from the .aux; each song gets the fewest pages, then the fewest columns.
+- Diagram block (rule, diagrams, strum) is one minipage so it never splits across pages. More than 6 chords: diagrams shrink so up to 10 share a row (`diagrams_tex`). First `--fit-columns` run showed most still-two-page songs had 7+ chords.
