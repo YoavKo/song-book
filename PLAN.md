@@ -155,3 +155,7 @@ song-book/
 - Lyrics columns: book default `--columns 1|2|3`; per song `{columns: N}` / `{עמודות: N}` overrides it. Uses `multicol`; Hebrew songs use `\RTLmulticolcolumns` so the first column is on the right. `leadsheets` measuring is disabled (`disable-measuring`), because it boxes each song and `multicols` cannot run inside a box.
 - Each song starts on a new page (`\clearpage`); `--continuous` turns this off.
 - Full imported book: 893 pages in one column, 583 in two.
+- Leave-out options: `--no-chords`, `--no-diagrams`, `--no-strum`, `--lyrics-only` (all three). Without chords, chords-only lines and notes without Hebrew (`2/4`, `pimi aimi`, `x2`) are dropped; Hebrew notes stay. `--out-dir` picks the output folder.
+- `--page-numbers` (plain page style) and `--index` (alphabetical index with name, performer, `\pageref` page; Hebrew and English lists; front matter numbered i, ii…; runs XeLaTeX twice). The class is now `book` with `oneside`, so `\mainmatter` adds no blank page.
+- `--auto-columns` (`--long 24`, `--very-long 48`): columns by lyric line count; song tags override. On the imported book: 187 songs in 1 column, 229 in 2, 25 in 3.
+- Chord diagrams and strum arrows sit at the bottom of the song's last page (`\vfill`), under a thin rule; with `--continuous` they follow the lyrics after a `\bigskip`.

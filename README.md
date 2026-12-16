@@ -20,7 +20,14 @@ Until the `songbook build` command exists, the prototype builds `prototype/proto
 python3 prototype/build_proto.py songs/                 # one column, each song on its own page
 python3 prototype/build_proto.py songs/ --columns 2     # lyrics in 2 (or 3) columns
 python3 prototype/build_proto.py songs/ --continuous   # no page break between songs
+python3 prototype/build_proto.py songs/ --lyrics-only  # words only: no chords, diagrams or strum
 ```
+
+Leave parts out with `--no-chords` (chord names over the lyrics; chords-only lines and Latin/number notes such as `2/4` go too), `--no-diagrams` and `--no-strum`. `--lyrics-only` sets all three. `--out-dir DIR` writes the PDF to another folder.
+
+`--auto-columns` picks the columns by song length: songs with more than 24 lyric lines get 2 columns, more than 48 get 3 (change the limits with `--long N` and `--very-long N`). A song's own `{columns: N}` tag still wins.
+
+`--page-numbers` puts a page number at the bottom of each page. `--index` adds an index at the start of the book: song name, performer and page, sorted by name, with Hebrew and English songs in separate lists. It turns on page numbers; the index pages are numbered i, ii, … so the first song is page 1.
 
 ## Song file example
 

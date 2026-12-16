@@ -21,3 +21,6 @@ prototype/*.pdf
 
 # Imported songs (copyrighted lyrics, keep out of the public repo)
 imported/
+
+# Zip of the imported songs (copyrighted lyrics)
+song.zip
