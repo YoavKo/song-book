@@ -1,0 +1,101 @@
+# Song Book Generator – Plan
+
+Generate a nice PDF songbook (Hebrew + English, guitar chords) from a directory of plain-text song files.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Language | Python 3 |
+| PDF engine | LaTeX (XeLaTeX/LuaLaTeX) based on [great-latex-songbook](https://github.com/jpesce/great-latex-songbook) |
+| Song format | ChordPro-style `.cho`, inline chords as `[Am]` |
+| Instrument | Guitar |
+| Docx import | Semi-automatic converter + manual cleanup |
+| Strumming | Down/up arrow diagrams, generated from text notation |
+| Web (later) | Server backend runs the same Python core + LaTeX; browser uploads song dir, downloads PDF |
+| License | MIT |
+
+## Architecture
+
+```
+songs/*.cho ──► songbook (Python lib + CLI) ──► build/book.tex ──► XeLaTeX/LuaLaTeX ──► book.pdf
+```
+
+CLI: `songbook build ./songs -o book.pdf`. The core is a library so the web page can reuse it.
+
+## Layout
+
+```
+song-book/
+  songbook/
+    parser.py     # .cho -> Song objects
+    model.py      # Song(title, lyricist, composer, performer, lang, sections, strum, chords)
+    chords.py     # chord name -> guitar diagram data; chords used per song
+    strum.py      # "D D U . U D U" -> arrow diagram (TikZ)
+    render.py     # Jinja2 -> .tex (HE/EN, RTL/LTR per song)
+    build.py      # run latex, return PDF path
+    cli.py
+  templates/      # book.tex.j2, song.tex.j2
+  tools/import_docx.py   # one-time docx -> draft .cho files
+  songs/          # input dir
+  tests/
+```
+
+## Song file format
+
+```
+{title: אין לי אהבה}
+{lyricist: אליעוז רבין}
+{composer: אלי קניאל}
+{performer: שימי תבורי}
+{lang: he}
+{strum: D D U - U D U}
+
+{start_of_verse}
+[Dm]כמו פרפר הייתי [Am]בידיה
+{end_of_verse}
+```
+
+- Metadata uses `{key: value}` directives; chords are inline `[Am]` placed before the syllable they sit on.
+- `lang: he|en` sets text direction per song.
+- Strum tokens: `D` down, `U` up, `-` rest/skip; `x` muted down (to be confirmed against the docx).
+
+## Phases
+
+1. **LaTeX prototype (riskiest, first).** One Hebrew and one English song with great-latex-songbook. Check chords over RTL Hebrew. If it fails, add a thin custom chord-over-word layer in the same template.
+2. **Parser + model**, with tests.
+3. **Chord diagrams** for the chords used in each song (TikZ or SVG).
+4. **Strumming arrows** rendered from the pattern text.
+5. **Book assembly:** cover, table of contents, index by title and by artist.
+6. **Docx importer** (`tools/import_docx.py`):
+   - split songs on title lines;
+   - read `מילים:` / `לחן:` / `ביצוע:` as metadata;
+   - guess chord positions from the column alignment of the chord line above each lyric line;
+   - clean noise (`!`, `…`, stray niqqud marks, `2/4` timing notes);
+   - **arrows:** the source docx stores strumming arrows as handwritten ink (`word/ink/*.xml`, InkML). Read the strokes, classify each arrow as down or up from the arrowhead position, order them left to right, and emit `{strum: ...}`;
+   - typed patterns like `D. *. K. DK` need a mapping from the user (see open questions).
+   - write drafts to `songs/` for manual review.
+7. **Web page (later):** small backend (FastAPI) takes uploaded songs, runs `build`, returns the PDF.
+
+## Source docx facts (songs-book-2026-11.docx)
+
+- ~513 pages when rendered, Hebrew RTL, one song per page or two.
+- Chords sit on their own line above the lyric, aligned with spaces and `!` markers (e.g. `!Dm   !   Am`).
+- Metadata lines: `מילים – …`, `לחן – …`, `ביצוע מקורי – …`.
+- Section labels like `פזמון` (chorus), `גשר` (bridge).
+- Arrows are ink drawings; some patterns are typed text.
+
+## Open questions
+
+- Meaning of typed strum letters (`D`, `K`, `T`, `*`). **TODO (user will translate later).**
+  Example from the docx ("אל נבקש"), kept verbatim as a text comment until translated:
+
+  ```
+  1.  2. . 3.  4
+  D.  *.   K.  DK
+  DK. D.   K.  *
+  ```
+
+  Until then the importer keeps such lines as a raw comment (e.g. `# strum-raw: D. *. K. DK.`) instead of converting them.
+- Whether great-latex-songbook handles RTL acceptably (answered by phase 1).
+- Confirm great-latex-songbook's license before bundling any of its files.
