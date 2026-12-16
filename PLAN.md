@@ -108,3 +108,11 @@ song-book/
 - **Bug workaround:** `leadsheets` 0.7 never declares its `height` property, which errors on current LaTeX kernels. Fix in the preamble: `\ExplSyntaxOn \leadsheets_define_property:n {height} \ExplSyntaxOff`.
 - **Fonts:** set main, sans and mono fonts explicitly (FreeSerif/FreeSans/FreeMono) and a Hebrew font (Noto Sans Hebrew), or polyglossia errors on the default Latin Modern sans font.
 - **Not yet tested:** guitar chord diagrams, strum arrows, mixed Hebrew+English lines, long lines wrapping, multi-song book with TOC.
+
+## Phase 3 progress (chord diagrams)
+
+- `songbook/chords.py`: guitar shapes (6 strings, low E to high e). Common open chords are listed by hand. Other chords are built from movable E-shape and A-shape barre chords for every root and these types: major, m, 7, m7, maj7, sus4. Aliases: `E4` = `Esus4`. Slash chords (`C/B`) use the shape before the slash.
+- Unknown chords print the name only, with no diagram.
+- `diagram_tex(name)` writes a `guitarchordschemes` `\chordscheme`: vertical, open/muted markers, barre only when it covers 4+ strings up to high e, base-fret number for chords above fret 4.
+- `prototype/build_proto.py` builds `prototype/proto.pdf` with a diagram row under each song (RTL order for Hebrew).
+- Tests: `tests/test_chords.py`.

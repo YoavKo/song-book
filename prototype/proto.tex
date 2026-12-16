@@ -11,8 +11,11 @@
 \newfontfamily\hebrewfonttt[Script=Hebrew]{Noto Sans Hebrew}
 \usepackage{leadsheets}
 \usepackage{guitarchordschemes}
+% leadsheets 0.7 never declares this property (breaks on current LaTeX kernels)
 \ExplSyntaxOn \leadsheets_define_property:n {height} \ExplSyntaxOff
 \setleadsheets{chords/format=\small\bfseries\sffamily, verse/numbered=false}
+\setchordscheme{name-format=\sffamily\bfseries, name-distance=1mm, strings=6, chord-frets=4, tuning={,,,,,}, finger-radius=.36, x-unit=3mm, y-unit=3.4mm, rotate=-90, restrict-bounding-box}
+\pagestyle{empty}
 \begin{document}
 \begin{song}{title=Amazing Grace, composer=John Newton}
 \begin{verse}
@@ -20,7 +23,11 @@
 That ^{G}saved a ^{Em}wretch like ^{D}me
 \end{verse}
 \end{song}
-
+\noindent\hspace*{0.5cm}\parbox[t]{2.4cm}{\centering \chordscheme[name={G}, ring={4,3,2}, finger={3/6,2/5,3/1}]\vspace{4mm}}
+\parbox[t]{2.4cm}{\centering \chordscheme[name={G7}, ring={4,3,2}, finger={3/6,2/5,1/1}]\vspace{4mm}}
+\parbox[t]{2.4cm}{\centering \chordscheme[name={C}, ring={3,1}, mute={6}, finger={3/5,2/4,1/2}]\vspace{4mm}}
+\parbox[t]{2.4cm}{\centering \chordscheme[name={Em}, ring={6,3,2,1}, finger={2/5,2/4}]\vspace{4mm}}
+\parbox[t]{2.4cm}{\centering \chordscheme[name={D}, ring={4}, mute={6,5}, finger={2/3,3/2,2/1}]\vspace{4mm}}\par\bigskip
 \begin{hebrew}
 \begin{song}{title=הבה נגילה, composer=עממי}
 \begin{verse}
@@ -28,5 +35,7 @@ That ^{G}saved a ^{Em}wretch like ^{D}me
 ^{Am}הבה נגילה ו^{E}נשמחה
 \end{verse}
 \end{song}
+\noindent\hspace*{0.5cm}\parbox[t]{2.4cm}{\centering \chordscheme[name={Am}, ring={5,1}, mute={6}, finger={2/4,2/3,1/2}]\vspace{4mm}}
+\parbox[t]{2.4cm}{\centering \chordscheme[name={E}, ring={6,2,1}, finger={2/5,2/4,1/3}]\vspace{4mm}}\par\bigskip
 \end{hebrew}
 \end{document}
