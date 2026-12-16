@@ -29,7 +29,56 @@ songbook build ./songs -o book.pdf
 {end_of_verse}
 ```
 
-Supported fields: `title`, `lyricist`, `composer`, `performer`, `lang` (`he` or `en`), `strum`.
+Metadata: `title` (required), `subtitle`, `lyricist`, `composer`, `performer` (or `artist`), `key`, `capo`, `tempo`, `time`, `lang` (`he` or `en`; detected from the lyrics if left out).
+
+Sections: `{start_of_verse}` … `{end_of_verse}`, the same for `chorus`, `bridge`, `intro`, `outro`; short forms `{sov}`/`{eov}`, `{soc}`/`{eoc}`, `{sob}`/`{eob}`. Lines outside a section become verses, split on blank lines. `{chorus}` marks a chorus repeat. `{comment: ...}` prints a note. Lines starting with `#` are ignored.
+
+Strumming: `{strum: D - D U - U D U}`, using `D` down, `U` up, `X` muted, `-` rest, `|` bar line.
+
+### Hebrew tags
+
+Every tag also has a Hebrew name, so a Hebrew song can be written entirely in Hebrew. Spaces, `_` and `-` in tag names are interchangeable.
+
+| Hebrew | English |
+|---|---|
+| `{כותרת: ...}` / `{שם: ...}` | `{title: ...}` |
+| `{תת כותרת: ...}` | `{subtitle: ...}` |
+| `{מילים: ...}` | `{lyricist: ...}` |
+| `{לחן: ...}` | `{composer: ...}` |
+| `{ביצוע: ...}` / `{ביצוע מקורי: ...}` | `{performer: ...}` |
+| `{סולם: ...}` | `{key: ...}` |
+| `{קאפו: ...}` | `{capo: ...}` |
+| `{טמפו: ...}` | `{tempo: ...}` |
+| `{משקל: ...}` | `{time: ...}` |
+| `{שפה: עברית}` / `{שפה: אנגלית}` | `{lang: he}` / `{lang: en}` |
+| `{פריטה: D U ...}` | `{strum: D U ...}` |
+| `{הערה: ...}` | `{comment: ...}` |
+| `{תחילת בית}` … `{סוף בית}` | `{start_of_verse}` … `{end_of_verse}` |
+| `{תחילת פזמון}` … `{סוף פזמון}` | `{start_of_chorus}` … `{end_of_chorus}` |
+| `{תחילת גשר}` … `{סוף גשר}` | `{start_of_bridge}` … `{end_of_bridge}` |
+| `{תחילת פתיחה}` / `סיום` / `מעבר` | intro / outro / interlude |
+| `{פזמון}` | `{chorus}` (repeat the chorus) |
+
+Strum letters (`D U X - |`) and chord names (`[Am]`) stay in Latin letters.
+
+### Editing Hebrew songs
+
+A Hebrew line that starts with a chord (`[Dm]עורו אחים`) begins with a Latin letter, so text editors show it left to right and the Hebrew words look out of order. Fix the display by adding an invisible right-to-left mark (U+200F) at the start of each Hebrew line:
+
+```bash
+python3 -m songbook.rtl songs/            # add marks (safe to run again)
+python3 -m songbook.rtl --remove songs/   # take them out
+```
+
+The marks only affect how editors show the file; the parser ignores them. To type one by hand in a GTK editor such as xed: `Ctrl+Shift+U`, then `200f`, then `Space`.
+
+See `songs/` for examples (`songs/hava-nagila.cho` uses the Hebrew tags).
+
+## Tests
+
+```bash
+python3 tests/run.py
+```
 
 ## Requirements
 
@@ -39,9 +88,9 @@ Supported fields: `title`, `lyricist`, `composer`, `performer`, `lang` (`he` or 
 ## Roadmap
 
 - [x] Plan
-- [ ] LaTeX prototype (Hebrew + English)
-- [ ] Parser and model
-- [ ] Chord diagrams and strumming arrows
+- [x] LaTeX prototype (Hebrew + English)
+- [x] Parser and model
+- [x] Chord diagrams and strumming arrows
 - [ ] Docx importer (`tools/import_docx.py`)
 - [ ] Web page: upload songs, download the PDF
 

@@ -123,3 +123,16 @@ song-book/
 - `strum_tex(pattern)` draws TikZ arrows with counts `1 & 2 & ...` underneath. It is wrapped in `\LR{}`, so it stays left to right (time order) inside Hebrew songs. Needs `\usetikzlibrary{arrows.meta}`.
 - Unknown tokens raise an error. The docx letters (`K`, `T`, `*`) will map onto these tokens once translated.
 - Tests: `tests/test_strum.py`.
+
+## Phase 2 progress (parser + model)
+
+- `songbook/model.py`: `Song` (title, lang, meta, strum patterns, sections, warnings), `Section` (kind, label, lines), `Line` (segments or a comment), `Segment` (chord, text).
+- `songbook/parser.py`: `parse_song`, `parse_file`, `parse_dir` for `.cho` / `.chordpro` / `.crd` files. See its docstring for the supported directives.
+- Errors (`ParseError`) carry file and line number: missing title, unclosed or mismatched sections, bad `lang`, unknown strum tokens.
+- Warnings (build continues): unknown directives (kept as metadata), chords with no guitar diagram.
+- `lang` is detected from Hebrew letters when not given.
+- Example songs in `songs/` (public domain). `prototype/build_proto.py` now builds the PDF from them.
+- Rendering fixes found on the way: Hebrew font is FreeSans (Noto Sans Hebrew has no Latin or italic, so colons and English labels showed as boxes); Hebrew section labels via `\DeclareTranslation{hebrew}{leadsheets/chorus}{פזמון}`.
+- Tests: `python3 tests/run.py` (no pytest needed).
+
+- Hebrew directive names (`{כותרת}`, `{מילים}`, `{לחן}`, `{ביצוע}`, `{פריטה}`, `{תחילת בית}`/`{סוף בית}`, ...) map to the ChordPro names; full table in README. Error messages still name the English directive.

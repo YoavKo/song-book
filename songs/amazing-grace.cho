@@ -1,0 +1,14 @@
+# Public domain example song
+{title: Amazing Grace}
+{lyricist: John Newton}
+{composer: Traditional}
+{performer: Traditional}
+{key: G}
+{strum: D - D U - U D U}
+
+{start_of_verse}
+[G]Amazing [G7]grace, how [C]sweet the [G]sound
+That [G]saved a [Em]wretch like [D]me
+[G]I once was [G7]lost, but [C]now am [G]found
+Was [Em]blind, but [D]now I [G]see
+{end_of_verse}
