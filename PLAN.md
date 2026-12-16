@@ -116,3 +116,10 @@ song-book/
 - `diagram_tex(name)` writes a `guitarchordschemes` `\chordscheme`: vertical, open/muted markers, barre only when it covers 4+ strings up to high e, base-fret number for chords above fret 4.
 - `prototype/build_proto.py` builds `prototype/proto.pdf` with a diagram row under each song (RTL order for Hebrew).
 - Tests: `tests/test_chords.py`.
+
+## Phase 4 progress (strum arrows)
+
+- `songbook/strum.py`: `{strum: ...}` notation, tokens separated by spaces: `D` down, `U` up, `X` muted/chuck, `-` rest, `|` bar line (counts restart after it).
+- `strum_tex(pattern)` draws TikZ arrows with counts `1 & 2 & ...` underneath. It is wrapped in `\LR{}`, so it stays left to right (time order) inside Hebrew songs. Needs `\usetikzlibrary{arrows.meta}`.
+- Unknown tokens raise an error. The docx letters (`K`, `T`, `*`) will map onto these tokens once translated.
+- Tests: `tests/test_strum.py`.

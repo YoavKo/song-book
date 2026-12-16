@@ -11,6 +11,7 @@
 \newfontfamily\hebrewfonttt[Script=Hebrew]{Noto Sans Hebrew}
 \usepackage{leadsheets}
 \usepackage{guitarchordschemes}
+\usetikzlibrary{arrows.meta}
 % leadsheets 0.7 never declares this property (breaks on current LaTeX kernels)
 \ExplSyntaxOn \leadsheets_define_property:n {height} \ExplSyntaxOff
 \setleadsheets{chords/format=\small\bfseries\sffamily, verse/numbered=false}
@@ -27,7 +28,25 @@ That ^{G}saved a ^{Em}wretch like ^{D}me
 \parbox[t]{2.4cm}{\centering \chordscheme[name={G7}, ring={4,3,2}, finger={3/6,2/5,1/1}]\vspace{4mm}}
 \parbox[t]{2.4cm}{\centering \chordscheme[name={C}, ring={3,1}, mute={6}, finger={3/5,2/4,1/2}]\vspace{4mm}}
 \parbox[t]{2.4cm}{\centering \chordscheme[name={Em}, ring={6,3,2,1}, finger={2/5,2/4}]\vspace{4mm}}
-\parbox[t]{2.4cm}{\centering \chordscheme[name={D}, ring={4}, mute={6,5}, finger={2/3,3/2,2/1}]\vspace{4mm}}\par\bigskip
+\parbox[t]{2.4cm}{\centering \chordscheme[name={D}, ring={4}, mute={6,5}, finger={2/3,3/2,2/1}]\vspace{4mm}}\par\medskip
+\noindent\hspace*{0.5cm}{\small\sffamily\bfseries Strum:}\quad \LR{\begin{tikzpicture}[baseline=0pt, line width=0.9pt, >=Stealth]
+\draw[->] (0.00,0.75) -- (0.00,0);
+\node[font=\scriptsize\sffamily, below] at (0.00,-0.05) {1};
+\fill (0.55,0.38) circle (0.04);
+\node[font=\scriptsize\sffamily, below] at (0.55,-0.05) {\&};
+\draw[->] (1.10,0.75) -- (1.10,0);
+\node[font=\scriptsize\sffamily, below] at (1.10,-0.05) {2};
+\draw[->] (1.65,0) -- (1.65,0.75);
+\node[font=\scriptsize\sffamily, below] at (1.65,-0.05) {\&};
+\fill (2.20,0.38) circle (0.04);
+\node[font=\scriptsize\sffamily, below] at (2.20,-0.05) {3};
+\draw[->] (2.75,0) -- (2.75,0.75);
+\node[font=\scriptsize\sffamily, below] at (2.75,-0.05) {\&};
+\draw[->] (3.30,0.75) -- (3.30,0);
+\node[font=\scriptsize\sffamily, below] at (3.30,-0.05) {4};
+\draw[->] (3.85,0) -- (3.85,0.75);
+\node[font=\scriptsize\sffamily, below] at (3.85,-0.05) {\&};
+\end{tikzpicture}}\par\bigskip
 \begin{hebrew}
 \begin{song}{title=הבה נגילה, composer=עממי}
 \begin{verse}
@@ -36,6 +55,41 @@ That ^{G}saved a ^{Em}wretch like ^{D}me
 \end{verse}
 \end{song}
 \noindent\hspace*{0.5cm}\parbox[t]{2.4cm}{\centering \chordscheme[name={Am}, ring={5,1}, mute={6}, finger={2/4,2/3,1/2}]\vspace{4mm}}
-\parbox[t]{2.4cm}{\centering \chordscheme[name={E}, ring={6,2,1}, finger={2/5,2/4,1/3}]\vspace{4mm}}\par\bigskip
+\parbox[t]{2.4cm}{\centering \chordscheme[name={E}, ring={6,2,1}, finger={2/5,2/4,1/3}]\vspace{4mm}}\par\medskip
+\noindent\hspace*{0.5cm}{\small\sffamily\bfseries פריטה:}\quad \LR{\begin{tikzpicture}[baseline=0pt, line width=0.9pt, >=Stealth]
+\draw[->] (0.00,0.75) -- (0.00,0);
+\node[font=\scriptsize\sffamily, below] at (0.00,-0.05) {1};
+\fill (0.55,0.38) circle (0.04);
+\node[font=\scriptsize\sffamily, below] at (0.55,-0.05) {\&};
+\draw[->] (1.10,0.75) -- (1.10,0);
+\node[font=\scriptsize\sffamily, below] at (1.10,-0.05) {2};
+\draw[->] (1.65,0) -- (1.65,0.75);
+\node[font=\scriptsize\sffamily, below] at (1.65,-0.05) {\&};
+\fill (2.20,0.38) circle (0.04);
+\node[font=\scriptsize\sffamily, below] at (2.20,-0.05) {3};
+\draw[->] (2.75,0) -- (2.75,0.75);
+\node[font=\scriptsize\sffamily, below] at (2.75,-0.05) {\&};
+\draw[->] (3.30,0.75) -- (3.30,0);
+\node[font=\scriptsize\sffamily, below] at (3.30,-0.05) {4};
+\draw[->] (3.85,0) -- (3.85,0.75);
+\node[font=\scriptsize\sffamily, below] at (3.85,-0.05) {\&};
+\draw[line width=0.5pt] (4.26,-0.15) -- (4.26,0.90);
+\draw[->] (4.67,0.75) -- (4.67,0);
+\node[font=\scriptsize\sffamily, below] at (4.67,-0.05) {1};
+\draw (5.06,0.21) -- (5.38,0.54) (5.06,0.54) -- (5.38,0.21);
+\node[font=\scriptsize\sffamily, below] at (5.22,-0.05) {\&};
+\draw[->] (5.77,0.75) -- (5.77,0);
+\node[font=\scriptsize\sffamily, below] at (5.77,-0.05) {2};
+\draw[->] (6.32,0) -- (6.32,0.75);
+\node[font=\scriptsize\sffamily, below] at (6.32,-0.05) {\&};
+\draw (6.71,0.21) -- (7.03,0.54) (6.71,0.54) -- (7.03,0.21);
+\node[font=\scriptsize\sffamily, below] at (6.87,-0.05) {3};
+\draw[->] (7.42,0) -- (7.42,0.75);
+\node[font=\scriptsize\sffamily, below] at (7.42,-0.05) {\&};
+\draw[->] (7.97,0.75) -- (7.97,0);
+\node[font=\scriptsize\sffamily, below] at (7.97,-0.05) {4};
+\draw[->] (8.52,0) -- (8.52,0.75);
+\node[font=\scriptsize\sffamily, below] at (8.52,-0.05) {\&};
+\end{tikzpicture}}\par\bigskip
 \end{hebrew}
 \end{document}
