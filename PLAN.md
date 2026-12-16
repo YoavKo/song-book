@@ -99,3 +99,12 @@ song-book/
   Until then the importer keeps such lines as a raw comment (e.g. `# strum-raw: D. *. K. DK.`) instead of converting them.
 - Whether great-latex-songbook handles RTL acceptably (answered by phase 1).
 - Confirm great-latex-songbook's license before bundling any of its files.
+
+## Phase 1 findings (LaTeX prototype, `prototype/proto.tex`)
+
+- **Works:** XeLaTeX + `polyglossia` + `leadsheets` typesets English (LTR) and Hebrew (RTL) songs in one document. Inline chords `^{Am}` land over the right Hebrew words, and chord order follows the RTL reading direction.
+- **great-latex-songbook has no license**, so we do not copy its files. We use the same underlying CTAN packages (`leadsheets`, `guitarchordschemes`) with our own template.
+- **Package setup:** `leadsheets`, `guitarchordschemes`, `translations`, `pgf`, `cnltx`, `pgfopts`, `trimspaces` are not in a minimal TinyTeX. Install them with `tlmgr install ...` (needs `tlmgr update --self` first).
+- **Bug workaround:** `leadsheets` 0.7 never declares its `height` property, which errors on current LaTeX kernels. Fix in the preamble: `\ExplSyntaxOn \leadsheets_define_property:n {height} \ExplSyntaxOff`.
+- **Fonts:** set main, sans and mono fonts explicitly (FreeSerif/FreeSans/FreeMono) and a Hebrew font (Noto Sans Hebrew), or polyglossia errors on the default Latin Modern sans font.
+- **Not yet tested:** guitar chord diagrams, strum arrows, mixed Hebrew+English lines, long lines wrapping, multi-song book with TOC.

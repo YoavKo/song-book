@@ -1,0 +1,32 @@
+\documentclass[12pt]{book}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setmainlanguage{english}
+\setotherlanguage{hebrew}
+\setmainfont{FreeSerif}
+\setsansfont{FreeSans}
+\setmonofont{FreeMono}
+\newfontfamily\hebrewfont[Script=Hebrew]{Noto Sans Hebrew}
+\newfontfamily\hebrewfonttt[Script=Hebrew]{Noto Sans Hebrew}
+\usepackage{leadsheets}
+\usepackage{guitarchordschemes}
+\ExplSyntaxOn \leadsheets_define_property:n {height} \ExplSyntaxOff
+\setleadsheets{chords/format=\small\bfseries\sffamily, verse/numbered=false}
+\begin{document}
+\begin{song}{title=Amazing Grace, composer=John Newton}
+\begin{verse}
+^{G}Amazing ^{G7}grace, how ^{C}sweet the ^{G}sound \\
+That ^{G}saved a ^{Em}wretch like ^{D}me
+\end{verse}
+\end{song}
+
+\begin{hebrew}
+\begin{song}{title=הבה נגילה, composer=עממי}
+\begin{verse}
+^{Am}הבה נגילה ^{E}הבה נגילה \\
+^{Am}הבה נגילה ו^{E}נשמחה
+\end{verse}
+\end{song}
+\end{hebrew}
+\end{document}

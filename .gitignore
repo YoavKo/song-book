@@ -9,3 +9,10 @@ build/
 __pycache__/
 *.pyc
 .venv/
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.xdv
