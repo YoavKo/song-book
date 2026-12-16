@@ -159,3 +159,4 @@ song-book/
 - `--page-numbers` (plain page style) and `--index` (alphabetical index with name, performer, `\pageref` page; Hebrew and English lists; front matter numbered i, ii…; runs XeLaTeX twice). The class is now `book` with `oneside`, so `\mainmatter` adds no blank page.
 - `--auto-columns` (`--long 24`, `--very-long 48`): columns by lyric line count; song tags override. On the imported book: 187 songs in 1 column, 229 in 2, 25 in 3.
 - Chord diagrams and strum arrows sit at the bottom of the song's last page (`\vfill`), under a thin rule; with `--continuous` they follow the lyrics after a `\bigskip`.
+- `--fit-columns`: three measuring builds (1/2/3 columns, run in parallel) with `\label{song:N}` / `\label{song:N-end}`; pages per song read from the .aux; each song gets the fewest pages, then the fewest columns.

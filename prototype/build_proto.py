@@ -2,7 +2,8 @@
 
 Usage: python3 prototype/build_proto.py [songs_dir] [--columns 1|2|3] [--continuous]
        [--no-chords] [--no-diagrams] [--no-strum] [--lyrics-only]
-       [--auto-columns [--long N] [--very-long N]] [--page-numbers] [--index] [--out-dir DIR]
+       [--auto-columns [--long N] [--very-long N] | --fit-columns]
+       [--page-numbers] [--index] [--out-dir DIR]
 (default songs/; TEXMFHOME defaults to ./.texmf)
 """
 import os
@@ -124,6 +125,8 @@ def song_tex(song: Song, columns: int = 1, page_break: bool = True, chords: bool
     for pat in (song.strum if strum else []):
         out.append(r"\noindent\hspace*{0.5cm}{\small\sffamily\bfseries " + lab["strum"] + r"}\quad "
                    + strum_tex(pat) + r"\par\medskip")
+    if label:
+        out.append(f"\\label{{{label}-end}}")    # last page of the song (for --fit-columns)
     out.append(r"\clearpage" if page_break else r"\bigskip")
     body = "\n".join(out) + "\n"
     return "\\begin{hebrew}\n" + body + "\\end{hebrew}\n" if song.rtl else body
@@ -185,8 +188,73 @@ PREAMBLE = r"""\documentclass[12pt,oneside]{book}
 \begin{document}
 """
 
+def book_tex(songs: list[Song], cols: list[int], opts, index: bool, labels: bool) -> str:
+    tex = PREAMBLE.replace("@SCHEME@", SCHEME_SETUP).replace(
+        "@PAGESTYLE@", "plain" if opts.page_numbers else "empty")
+    if index:
+        # index pages are numbered i, ii, ...; the first song is page 1
+        tex += "\\frontmatter\n" + index_tex(songs) + "\\mainmatter\n"
+    tex += "".join(song_tex(s, c, not opts.continuous, chords=not opts.no_chords,
+                            diagrams=not opts.no_diagrams, strum=not opts.no_strum,
+                            label=f"song:{n}" if labels else None)
+                   for n, (s, c) in enumerate(zip(songs, cols)))
+    return tex + "\\end{document}\n"
+
+
+def run_xelatex(tex: str, out: Path, passes: int = 1, keep_aux: bool = False) -> int:
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "proto.tex").write_text(tex, encoding="utf8")
+    env = dict(os.environ, TEXMFHOME=os.environ.get("TEXMFHOME", str(ROOT / ".texmf")))
+    # a stale .aux (e.g. from an interrupted build) can break the first pass
+    (out / "proto.aux").unlink(missing_ok=True)
+    for _ in range(passes):
+        r = subprocess.run(["xelatex", "-interaction=nonstopmode", "proto.tex"], cwd=out, env=env,
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            break
+    if r.returncode != 0:
+        (out / "proto.log").replace(out / "proto-failed.log")
+    for ext in ("aux", "log", "out"):
+        if not (keep_aux and ext == "aux"):
+            (out / f"proto.{ext}").unlink(missing_ok=True)
+    return r.returncode
+
+
+_NEWLABEL = re.compile(r"\\newlabel\{song:(\d+)(-end)?\}\{\{[^{}]*\}\{(\d+)\}")
+
+
+def song_pages(aux: Path) -> dict[int, int]:
+    """Pages each song takes, from its start and end labels in a .aux file."""
+    start, end = {}, {}
+    for m in _NEWLABEL.finditer(aux.read_text(encoding="utf8", errors="replace")):
+        (end if m.group(2) else start)[int(m.group(1))] = int(m.group(3))
+    return {n: end[n] - start[n] + 1 for n in start if n in end}
+
+
+def fit_columns(songs: list[Song], opts, out: Path) -> list[int]:
+    """Lay the book out in 1, 2 and 3 columns; give each song the fewest columns that put it
+    on one page, else the layout with the fewest pages. Songs with {columns: N} keep it."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def measure(c: int) -> dict[int, int]:
+        d = out / f"fit-{c}col"
+        if run_xelatex(book_tex(songs, [c] * len(songs), opts, False, True), d, keep_aux=True):
+            print(f"warning: the {c}-column measuring build had LaTeX errors")
+        return song_pages(d / "proto.aux")
+
+    with ThreadPoolExecutor(3) as ex:
+        pages = dict(zip((1, 2, 3), ex.map(measure, (1, 2, 3))))
+    cols = []
+    for n, song in enumerate(songs):
+        if "columns" in song.meta:
+            cols.append(int(song.meta["columns"]))
+            continue
+        options = [(pages[c].get(n, 99), c) for c in (1, 2, 3)]
+        cols.append(min(options)[1])            # fewest pages, then fewest columns
+    return cols
+
+
 if __name__ == "__main__":
-    out = ROOT / "prototype"
     import argparse
     ap = argparse.ArgumentParser(description="Build prototype/proto.pdf from a songs folder")
     ap.add_argument("songs_dir", nargs="?", default=str(ROOT / "songs"))
@@ -203,6 +271,9 @@ if __name__ == "__main__":
                          "(a song's {columns: N} still wins)")
     ap.add_argument("--long", type=int, default=24, help="lyric lines above which a song gets 2 columns")
     ap.add_argument("--very-long", type=int, default=48, help="lyric lines above which a song gets 3 columns")
+    ap.add_argument("--fit-columns", action="store_true",
+                    help="measure each song in 1, 2 and 3 columns and use the fewest columns that "
+                         "fit it on one page (slower: three extra LaTeX runs)")
     ap.add_argument("--page-numbers", action="store_true", help="page number at the bottom of each page")
     ap.add_argument("--index", action="store_true",
                     help="index at the start: song name, performer, page (implies --page-numbers)")
@@ -211,43 +282,28 @@ if __name__ == "__main__":
     args = ap.parse_args()
     if args.lyrics_only:
         args.no_chords = args.no_diagrams = args.no_strum = True
+    if args.index:
+        args.page_numbers = True
+    if args.fit_columns and args.continuous:
+        ap.error("--fit-columns needs a page break between songs (drop --continuous)")
     out = Path(args.out_dir)
-    out.mkdir(parents=True, exist_ok=True)
     songs = parse_dir(args.songs_dir)
     for song in songs:
         for w in song.warnings:
             print("warning:", w)
-    if args.index:
-        args.page_numbers = True
 
-    def song_columns(song: Song) -> int:
-        """Book default, or by length with --auto-columns (song tags override both in song_tex)."""
-        if not args.auto_columns:
-            return args.columns
-        n = sum(len(sec.lines) for sec in song.sections if sec.kind != "chorus-ref")
-        return 3 if n > args.very_long else 2 if n > args.long else 1
+    if args.fit_columns:
+        cols = fit_columns(songs, args, out)
+        print("columns:", ", ".join(f"{c}: {cols.count(c)} songs" for c in (1, 2, 3)))
+    elif args.auto_columns:
+        cols = []
+        for song in songs:
+            n = sum(len(sec.lines) for sec in song.sections if sec.kind != "chorus-ref")
+            cols.append(3 if n > args.very_long else 2 if n > args.long else 1)
+    else:
+        cols = [args.columns] * len(songs)
 
-    tex = PREAMBLE.replace("@SCHEME@", SCHEME_SETUP).replace("@PAGESTYLE@", "plain" if args.page_numbers else "empty")
-    if args.index:
-        # index pages are numbered i, ii, ...; the first song is page 1
-        tex += "\\frontmatter\n" + index_tex(songs) + "\\mainmatter\n"
-    tex += "".join(song_tex(s, song_columns(s), not args.continuous, chords=not args.no_chords,
-                            diagrams=not args.no_diagrams, strum=not args.no_strum,
-                            label=f"song:{n}" if args.index else None)
-                   for n, s in enumerate(songs))
-    tex += "\\end{document}\n"
-    (out / "proto.tex").write_text(tex, encoding="utf8")
-    env = dict(os.environ, TEXMFHOME=os.environ.get("TEXMFHOME", str(ROOT / ".texmf")))
-    # a stale .aux (e.g. from an interrupted build) can break the first pass
-    (out / "proto.aux").unlink(missing_ok=True)
-    for _ in range(2 if args.index else 1):     # the index needs a second pass for page numbers
-        r = subprocess.run(["xelatex", "-interaction=nonstopmode", "proto.tex"], cwd=out, env=env,
-                           capture_output=True, text=True)
-        if r.returncode != 0:
-            break
-    if r.returncode != 0:
-        (out / "proto.log").replace(out / "proto-failed.log")
-    for ext in ("aux", "log", "out"):
-        (out / f"proto.{ext}").unlink(missing_ok=True)
-    print(("OK " if r.returncode == 0 else "FAILED ") + str(out / "proto.pdf"))
-    sys.exit(r.returncode)
+    rc = run_xelatex(book_tex(songs, cols, args, args.index, args.index), out,
+                     passes=2 if args.index else 1)    # the index needs a second pass
+    print(("OK " if rc == 0 else "FAILED ") + str(out / "proto.pdf"))
+    sys.exit(rc)

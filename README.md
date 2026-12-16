@@ -27,6 +27,8 @@ Leave parts out with `--no-chords` (chord names over the lyrics; chords-only lin
 
 `--auto-columns` picks the columns by song length: songs with more than 24 lyric lines get 2 columns, more than 48 get 3 (change the limits with `--long N` and `--very-long N`). A song's own `{columns: N}` tag still wins.
 
+`--fit-columns` measures instead: it lays the book out in 1, 2 and 3 columns, then gives each song the fewest columns that fit it on one page (or, if none does, the layout with the fewest pages). It takes three extra LaTeX runs. Song tags still win.
+
 `--page-numbers` puts a page number at the bottom of each page. `--index` adds an index at the start of the book: song name, performer and page, sorted by name, with Hebrew and English songs in separate lists. It turns on page numbers; the index pages are numbered i, ii, … so the first song is page 1.
 
 ## Song file example
