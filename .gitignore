@@ -1,0 +1,11 @@
+# Source docx (lyrics, large)
+songs-book-2026-11.docx
+
+# LibreOffice lock files
+.~lock.*#
+
+# Build output / Python
+build/
+__pycache__/
+*.pyc
+.venv/
