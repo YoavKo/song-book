@@ -65,6 +65,48 @@ Leave parts out with `--no-chords` (chord names over the lyrics; chords-only lin
 
 `--page-numbers` puts a page number at the bottom of each page. `--index` adds an index at the start of the book: song name, performer and page, sorted by name, with Hebrew and English songs in separate lists. It turns on page numbers; the index pages are numbered i, ii, … so the first song is page 1.
 
+### Rebuilding only what changed
+
+Every build writes a song list next to the PDF (`proto.csv`, `slides.csv`): file name, title, a hash of the song, the build hash (layout code, LaTeX packages, options), the git commit of the code (`-dirty` with uncommitted changes), the printed page and the page in the PDF. Give an earlier PDF with `--base` and only the added and changed songs are typeset; the other pages are copied from it, and removed songs drop out:
+
+```bash
+uv run prototype/build_proto.py imported --fit-columns --index --out-dir build/book --base build/book/proto.pdf
+uv run prototype/build_slides.py imported --out-dir build/slides --base build/slides/slides.pdf
+```
+
+The list is found next to the base PDF (`OLD.csv` for `OLD.pdf`); `--base-list FILE` points elsewhere. A page is reused only when the song file, the build options, the layout code and the LaTeX package versions (`tex.lock`) are all the same as in the base build. Otherwise its page is stale: the build prints an error naming the cause (for changed code, with the git commits of the base and of now) and typesets the song again. It also lists the added, changed and removed songs. With page numbers, songs whose page number moves (a song added or removed before them) are typeset again too. The book's index is always made anew. Not with `--continuous`; for slides not with `--index`.
+
+## Sing-along slides
+
+`prototype/build_slides.py` makes projector slides (16:9 PDF, light text on a dark background) with the lyrics only: no chords, chord diagrams or strum, and no musicians' notes (`{comment}`).
+
+```bash
+uv run prototype/build_slides.py imported --out-dir build/slides   # build/slides/slides.pdf
+```
+
+- One slide per song, numbered like the book: the number in the file name (`012-name.cho` is song 12, page 12 of a book built with `--index`).
+- The lyrics are set in 1 to 4 columns, flush to the start of the line (right in Hebrew), at the largest font size where the whole song fits and no line wraps; a verse never splits across columns. Long songs get small type.
+- A chorus repeat (`{chorus}`) shows the chorus words again, in yellow italics.
+- The PDF has a bookmark per song. `--index` adds index slides at the start: song names with their numbers, linked to the songs, and a link back to the index on every slide.
+
+### Slide images
+
+A song can have a picture behind its slide (darkened, so the lyrics stay readable). The pictures are made on this computer by a local image model (SD-Turbo on the CPU; the first run downloads it, a few GB) from an English description in the song file, and reach the slides only after you approve them:
+
+```
+{image_desc: a white dove flying away at dawn over misty fields, watercolor}
+{image: images/001.png}        <- written by "approve"; slides only, never in the chord book
+```
+
+```bash
+uv run --group images python -m songbook.images generate imported 1-10   # make candidates (images/candidates/)
+uv run --group images python -m songbook.images review imported          # page with all candidates
+uv run --group images python -m songbook.images approve imported 1 2 5   # or: all
+uv run --group images python -m songbook.images reject imported 3        # the next generate makes a new one
+```
+
+Songs are chosen by number (`1 2 5`, ranges `1-10`, or none for all songs with an `image_desc`). `--redo` generates again even when a candidate or approved image exists. The `images` dependency group (PyTorch CPU build, diffusers) is installed only for these commands. Hebrew field names: `{תיאור תמונה: ...}`, `{תמונה: ...}`.
+
 ## Song file example
 
 ```
@@ -86,7 +128,7 @@ In the PDF this song looks like this:
 
 (Source: [docs/example/example-song.cho](docs/example/example-song.cho).)
 
-Metadata: `title` (required), `subtitle`, `lyricist`, `composer`, `performer` (or `artist`), `key`, `capo`, `tempo`, `time`, `lang` (`he` or `en`; detected from the lyrics if left out), `columns` (`1`, `2` or `3`: lyrics columns for this song, overriding the book's `--columns`).
+Metadata: `title` (required), `subtitle`, `image_desc` and `image` (slide pictures, see above), `lyricist`, `composer`, `performer` (or `artist`), `key`, `capo`, `tempo`, `time`, `lang` (`he` or `en`; detected from the lyrics if left out), `columns` (`1`, `2` or `3`: lyrics columns for this song, overriding the book's `--columns`).
 
 Sections: `{start_of_verse}` … `{end_of_verse}`, the same for `chorus`, `bridge`, `intro`, `outro`; short forms `{sov}`/`{eov}`, `{soc}`/`{eoc}`, `{sob}`/`{eob}`. Lines outside a section become verses, split on blank lines. `{chorus}` marks a chorus repeat. `{comment: ...}` prints a note. Lines starting with `#` are ignored.
 

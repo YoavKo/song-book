@@ -6,6 +6,7 @@ texlive = "TeX Live (https://tug.org/texlive) version 2026"
 amsfonts = { revision = 77682, tree = "main" }
 amsmath = { revision = 78101, tree = "main" }
 auxhook = { revision = 77682, tree = "main" }
+beamer = { revision = 80053, tree = "project" }
 bidi = { revision = 77682, tree = "main" }
 cm = { revision = 57963, tree = "main" }
 cnltx = { revision = 76924, tree = "project" }
@@ -17,6 +18,7 @@ graphics = { revision = 78282, tree = "main" }
 graphics-cfg = { revision = 41448, tree = "main" }
 graphics-def = { revision = 76719, tree = "main" }
 guitarchordschemes = { revision = 54512, tree = "project" }
+hyperref = { revision = 78811, tree = "main" }
 iftex = { revision = 77682, tree = "main" }
 infwarerr = { revision = 77682, tree = "main" }
 kvdefinekeys = { revision = 77682, tree = "main" }
@@ -34,6 +36,7 @@ pgfopts = { revision = 77682, tree = "project" }
 polyglossia = { revision = 78740, tree = "main" }
 tools = { revision = 76708, tree = "main" }
 translations = { revision = 77682, tree = "project" }
+translator = { revision = 77682, tree = "project" }
 trimspaces = { revision = 77682, tree = "project" }
 xcolor = { revision = 77682, tree = "main" }
 zref = { revision = 78317, tree = "main" }

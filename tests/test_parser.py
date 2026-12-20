@@ -147,3 +147,13 @@ def test_columns_directive():
     assert parse_song("{title: T}\n{columns: 2}\nla\n").meta["columns"] == "2"
     assert parse_song("{כותרת: ש}\n{עמודות: 3}\nלה\n").meta["columns"] == "3"
     raises(lambda: parse_song("{title: T}\n{columns: 4}\n"), ":2:", "columns must be")
+
+
+def test_image_fields():
+    src = "{title: X}\n{image_desc: a boat at sea, watercolor}\n{image: images/x.png}\nla la\n"
+    song = parse_song(src, "x.cho")
+    assert song.meta["image_desc"] == "a boat at sea, watercolor"
+    assert song.meta["image"] == "images/x.png"
+    assert not song.warnings
+    he = parse_song("{כותרת: X}\n{תיאור תמונה: a boat}\n{תמונה: images/x.png}\nלה לה\n", "x.cho")
+    assert he.meta["image_desc"] == "a boat" and he.meta["image"] == "images/x.png"

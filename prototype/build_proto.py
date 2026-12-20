@@ -121,12 +121,19 @@ def song_body_tex(song: Song, chords: bool = True, strum: bool = True) -> str:
     out = ["\\begin{song}{title={%s}}" % esc(song.title)]
     pats = song.strum if strum else []
     if credits or pats:
-        # credits at the start of the line, strum pattern(s) at its far end (left in Hebrew)
-        out.append(r"\noindent\begin{minipage}[t]{0.48\linewidth}\vspace{0pt}{\sbsmall\itshape "
-                   + credits + r"\par}\end{minipage}\hfill")
+        # credits at the start of the line, the strum pattern(s) right after them (8mm away),
+        # so the strum stays clear of the chord diagram column
+        if credits:
+            lines = [f"{lab[k]}: {ltr(song.meta[k])}" for k in ("lyricist", "composer", "performer") if k in song.meta]
+            out.append(r"\setlength\credw{1pt}" + "".join(r"\sbwidest{\sbsmall\itshape " + l + "}" for l in lines))
+            out.append(r"\noindent\begin{minipage}[t]{\credw}\vspace{0pt}{\sbsmall\itshape "
+                       + credits + r"\par}\end{minipage}")
+        else:
+            out.append(r"\setlength\credw{-8mm}\noindent")
         if pats:
-            out.append(r"\begin{minipage}[t]{0.5\linewidth}\vspace{0pt}\raggedleft"
-                       if not song.rtl else r"\begin{minipage}[t]{0.5\linewidth}\vspace{0pt}\raggedright")
+            # flush towards the credits: right in Hebrew, left in English
+            out.append(r"\hspace{8mm}\begin{minipage}[t]{\dimexpr\linewidth-\credw-8mm\relax}\vspace{0pt}"
+                       + (r"\raggedleft" if song.rtl else r"\raggedright"))
             out.append(r" \\[2pt]".join(r"{\sbsmall\sffamily\bfseries " + lab["strum"] + r"}\enspace\scalebox{\songscale}{"
                                         + strum_tex(p) + "}" for p in pats))
             out.append(r"\end{minipage}")
@@ -179,8 +186,9 @@ def _sort_key(title: str) -> str:
     return re.sub(r"[^\w\u0590-\u05FF]+", "", title).casefold()
 
 
-def index_tex(songs: list[Song]) -> str:
-    """Alphabetical index: song name, performer, page. Hebrew and English songs listed apart."""
+def index_tex(songs: list[Song], pages: dict[int, int] | None = None) -> str:
+    """Alphabetical index: song name, performer, page. Hebrew and English songs listed apart.
+    `pages`: song index -> page number when known (one page per song); else \\pageref."""
     out = []
     for rtl, heading in ((True, "תוכן עניינים"), (False, "Index")):
         group = sorted(((s, n) for n, s in enumerate(songs) if s.rtl == rtl), key=lambda x: _sort_key(x[0].title))
@@ -188,7 +196,8 @@ def index_tex(songs: list[Song]) -> str:
             continue
         rows = [r"\noindent " + esc(s.title)
                 + (r"\ {\small\itshape -- " + ltr(s.meta["performer"]) + "}" if s.meta.get("performer") else "")
-                + r"\dotfill\pageref{song:" + str(n) + r"}\par" for s, n in group]
+                + r"\dotfill" + (str(pages[n]) if pages else r"\pageref{song:" + str(n) + "}") + r"\par"
+                for s, n in group]
         body = ("{\\centering\\Large\\bfseries " + heading + "\\par}\\bigskip\n"
                 + (r"\RTLmulticolcolumns" if rtl else r"\LTRmulticolcolumns") + "\n"
                 + "\\begin{multicols}{2}\n" + "\n".join(rows) + "\n\\end{multicols}\n\\clearpage\n")
@@ -325,6 +334,10 @@ PREAMBLE = r"""\documentclass[12pt,oneside]{book}
 % a bit smaller than the current font (chords over the lyrics, credits)
 \makeatletter
 \newcommand\sbsmall{\fontsize{\fpeval{0.88*\f@size}pt}{\fpeval{1.06*\f@size}pt}\selectfont}
+% \sbwidest{text}: widen \credw to the width of text (the credits' widest line)
+\newlength\credw
+\newlength\sbtmpw
+\newcommand\sbwidest[1]{\settowidth\sbtmpw{#1}\ifdim\sbtmpw>\credw\setlength\credw{\sbtmpw}\fi}
 % \fitsong's choice (size, columns) per song file, kept in the .aux for the next pass
 \newcommand\sbsavefit[3]{\immediate\write\@auxout{\string\sbfitcache{#1}{#2}{#3}}}
 \newcommand\sbfitcache[3]{\expandafter\gdef\csname sbfit@#1@s\endcsname{#2}%
@@ -338,50 +351,62 @@ PREAMBLE = r"""\documentclass[12pt,oneside]{book}
 \begin{document}
 """
 
-def book_tex(songs: list[Song], cols: list[int | None], opts, index: bool) -> tuple[str, dict[str, str]]:
-    """The main LaTeX file and the song files it inputs ({path: LaTeX})."""
+def book_tex(songs: list[Song], cols: list[int | None], opts, index: bool,
+             only: set[int] | None = None) -> tuple[str, dict[str, str]]:
+    """The main LaTeX file and the song files it inputs ({path: LaTeX}). `only`: typeset just
+    these songs (by index), each on its own page with its final page number (for --base)."""
     tex = PREAMBLE.replace("@SCHEME@", SCHEME_SETUP).replace(
         "@PAGESTYLE@", "plain" if opts.page_numbers else "empty")
+    # one page per song: song n is page n + 1, no need for \label / \pageref
+    pages = None if opts.continuous else {n: n + 1 for n in range(len(songs))}
     if index:
         # index pages are numbered i, ii, ...; the first song is page 1
-        tex += "\\frontmatter\n" + index_tex(songs) + "\\mainmatter\n"
+        tex += "\\frontmatter\n" + index_tex(songs, pages) + "\\mainmatter\n"
     files = {}
     for n, (s, c) in enumerate(zip(songs, cols)):
+        if only is not None and n not in only:
+            continue
         name = f"songs/{n:04d}.tex"
         files[name] = song_body_tex(s, chords=not opts.no_chords, strum=not opts.no_strum)
+        if only is not None:
+            tex += f"\\setcounter{{page}}{{{n + 1}}}\n"
         tex += song_tex(name, s, c, not opts.continuous, diagrams=not opts.no_diagrams,
-                        label=f"song:{n}" if index else None)
+                        label=f"song:{n}" if index and opts.continuous else None)
     return tex + "\\end{document}\n", files
 
 
-def run_xelatex(tex: str, files: dict[str, str], out: Path, passes: int = 1) -> int:
+def run_xelatex(tex: str, files: dict[str, str], out: Path, passes: int = 1, name: str = "proto",
+                marker: str = "fitsong:", total: int | None = None) -> int:
+    """Write `name`.tex and `files` to `out` and run XeLaTeX `passes` times. The progress bar
+    counts terminal lines starting with `marker` up to `total` (default: the song files)."""
     out.mkdir(parents=True, exist_ok=True)
-    (out / "proto.tex").write_text(tex, encoding="utf8")
+    (out / f"{name}.tex").write_text(tex, encoding="utf8")
     if (out / "songs").is_dir():
         for old in (out / "songs").glob("*.tex"):
             old.unlink()
-    for name, body in files.items():
-        (out / name).parent.mkdir(parents=True, exist_ok=True)
-        (out / name).write_text(body, encoding="utf8")
+    for path, body in files.items():
+        (out / path).parent.mkdir(parents=True, exist_ok=True)
+        (out / path).write_text(body, encoding="utf8")
     env = dict(os.environ, TEXMFHOME=os.environ.get("TEXMFHOME", str(ROOT / ".texmf")))
     # a stale .aux (e.g. from an interrupted build) can break the first pass
-    (out / "proto.aux").unlink(missing_ok=True)
-    songs = sum(1 for name in files if name.startswith("songs/"))
+    (out / f"{name}.aux").unlink(missing_ok=True)
+    if total is None:
+        total = sum(1 for f in files if f.startswith("songs/"))
     for n in range(passes):
-        rc = _xelatex_with_progress(out, env, songs, f"LaTeX pass {n + 1}/{passes}")
+        rc = _xelatex_with_progress(out, env, name, marker, total, f"LaTeX pass {n + 1}/{passes}")
         if rc != 0:
             break
     if rc != 0:
-        (out / "proto.log").replace(out / "proto-failed.log")
-    for ext in ("aux", "log", "out"):
-        (out / f"proto.{ext}").unlink(missing_ok=True)
+        (out / f"{name}.log").replace(out / f"{name}-failed.log")
+    for ext in ("aux", "log", "out", "nav", "snm", "toc", "vrb"):
+        (out / f"{name}.{ext}").unlink(missing_ok=True)
     return rc
 
 
-def _xelatex_with_progress(out: Path, env: dict, songs: int, desc: str) -> int:
-    """Run XeLaTeX once on proto.tex; show a progress bar over the songs (tqdm if installed),
-    counted from the "fitsong:" lines \\fitsong writes to the terminal."""
-    proc = subprocess.Popen(["xelatex", "-interaction=nonstopmode", "proto.tex"], cwd=out, env=env,
+def _xelatex_with_progress(out: Path, env: dict, name: str, marker: str, songs: int, desc: str) -> int:
+    """Run XeLaTeX once on `name`.tex; show a progress bar over the songs (tqdm if installed),
+    counted from the terminal lines that start with `marker`."""
+    proc = subprocess.Popen(["xelatex", "-interaction=nonstopmode", f"{name}.tex"], cwd=out, env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     try:
         from tqdm import tqdm
@@ -390,7 +415,7 @@ def _xelatex_with_progress(out: Path, env: dict, songs: int, desc: str) -> int:
         bar = None
     done = 0
     for line in proc.stdout:
-        if line.startswith("fitsong:"):
+        if line.startswith(marker):
             done += 1
             if bar is not None:
                 bar.update(1)
@@ -402,6 +427,81 @@ def _xelatex_with_progress(out: Path, env: dict, songs: int, desc: str) -> int:
     elif done:
         print(file=sys.stderr)
     return rc
+
+
+BOOK_CODE = [Path(__file__).resolve()] + [ROOT / "songbook" / f for f in
+                                          ("chords.py", "strum.py", "parser.py", "model.py")]
+BUILD_OPTIONS = ("columns", "no_chords", "no_diagrams", "no_strum", "auto_columns", "long",
+                 "very_long", "fit_columns", "page_numbers", "index")
+
+
+def book_rows(songs: list[Song], args) -> list:
+    """The song list (proto.csv) rows for this build, pdf_page still unset."""
+    from songbook.incremental import Row, build_hash, git_version, song_hash
+    bh = build_hash(BOOK_CODE, {k: getattr(args, k) for k in BUILD_OPTIONS})
+    git = git_version(BOOK_CODE)
+    return [Row(s.source.name, s.title, song_hash(s.source, drop_image_fields=True), bh, git,
+                str(n + 1) if args.page_numbers else "", 0) for n, s in enumerate(songs)]
+
+
+def build_book(songs: list[Song], cols: list[int | None], args, out: Path) -> int:
+    """One page per song. Without --base: a full build. With --base: typeset only the added
+    and changed songs and copy the other pages from the base PDF (see songbook/incremental.py).
+    Writes the song list proto.csv next to proto.pdf."""
+    import shutil
+    from songbook import incremental as inc
+    rows = book_rows(songs, args)
+    pdf = out / "proto.pdf"
+    keep: dict[int, int] = {}
+    if args.base:
+        base = Path(args.base).resolve()
+        listing = inc.base_list_for(base, Path(args.base_list) if args.base_list else None)
+        if not base.is_file() or not listing.is_file():
+            print(f"error: --base needs {base} and its song list {listing}", file=sys.stderr)
+            return 2
+        keep = inc.plan(rows, inc.read_list(listing))
+    todo = set(range(len(songs))) - set(keep)
+    if not keep:
+        # full build
+        rc = run_xelatex(*book_tex(songs, cols, args, args.index), out)
+        if rc == 0:
+            front = inc.page_count(pdf) - len(songs)
+            if front < 0:
+                print("warning: fewer pages than songs; proto.csv not written", file=sys.stderr)
+            else:
+                for n, r in enumerate(rows):
+                    r.pdf_page = front + n + 1
+                inc.write_list(out / "proto.csv", rows)
+        print(("OK " if rc == 0 else "FAILED ") + str(pdf))
+        return rc
+    # incremental: typeset the index and the songs in `todo` into a side folder, then
+    # put the PDF together
+    part_dir = out / "partial"
+    part = part_dir / "proto.pdf"
+    front = 0
+    if todo or args.index:
+        rc = run_xelatex(*book_tex(songs, cols, args, args.index, only=todo), part_dir)
+        if rc != 0:
+            print("FAILED " + str(part_dir / "proto-failed.log"))
+            return rc
+        front = inc.page_count(part) - len(todo)
+        if front < 0 or (front and not args.index):
+            print("error: the partial build does not have one page per song", file=sys.stderr)
+            return 1
+    pieces, j = [], 0
+    for n in range(len(songs)):
+        if n in keep:
+            pieces.append((base, keep[n]))
+        else:
+            j += 1
+            pieces.append((part, front + j))
+        rows[n].pdf_page = front + n + 1
+    out.mkdir(parents=True, exist_ok=True)
+    inc.assemble(pdf, (part, front) if front else None, pieces)
+    inc.write_list(out / "proto.csv", rows)
+    shutil.rmtree(part_dir, ignore_errors=True)
+    print("OK " + str(pdf))
+    return 0
 
 
 if __name__ == "__main__":
@@ -429,6 +529,10 @@ if __name__ == "__main__":
                     help="index at the start: song name, performer, page (implies --page-numbers)")
     ap.add_argument("--out-dir", default=str(ROOT / "prototype"),
                     help="folder for proto.tex / proto.pdf (default prototype/)")
+    ap.add_argument("--base", metavar="OLD.pdf",
+                    help="earlier build to start from: only added and changed songs are typeset, "
+                         "the other pages are copied from it (needs its song list, OLD.csv)")
+    ap.add_argument("--base-list", metavar="OLD.csv", help="song list of --base (default: next to it)")
     args = ap.parse_args()
     if args.lyrics_only:
         args.no_chords = args.no_diagrams = args.no_strum = True
@@ -451,7 +555,11 @@ if __name__ == "__main__":
     else:
         cols = [args.columns] * len(songs)
 
-    rc = run_xelatex(*book_tex(songs, cols, args, args.index), out,
-                     passes=2 if args.index else 1)    # the index needs a second pass
-    print(("OK " if rc == 0 else "FAILED ") + str(out / "proto.pdf"))
-    sys.exit(rc)
+    if args.continuous:
+        if args.base:
+            ap.error("--base needs one page per song (drop --continuous)")
+        rc = run_xelatex(*book_tex(songs, cols, args, args.index), out,
+                         passes=2 if args.index else 1)    # the index needs a second pass
+        print(("OK " if rc == 0 else "FAILED ") + str(out / "proto.pdf"))
+        sys.exit(rc)
+    sys.exit(build_book(songs, cols, args, out))

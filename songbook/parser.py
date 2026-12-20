@@ -6,6 +6,8 @@ Supported:
     {lyricist: ...} {composer: ...} {performer: ...} (alias {artist: ...})
     {key: ...} {capo: ...} {tempo: ...} {time: ...}
     {columns: 1|2|3}                  lyrics in columns (overrides the book default)
+    {image_desc: ...}                 English description for the slide image generator
+    {image: path}                     approved slide image (relative to the song file); slides only
     {lang: he|en}                     default: detected from the lyrics
     {strum: D - D U ...}              may appear more than once
     {start_of_verse[: label]} ... {end_of_verse}     also sov/eov
@@ -19,6 +21,7 @@ Supported:
 Hebrew directive names work too (spaces or underscores):
     {כותרת} {תת כותרת} {מילים} {לחן} {ביצוע} / {ביצוע מקורי} {סולם} {קאפו}
     {טמפו} {משקל} {שפה: עברית|אנגלית} {פריטה} {הערה} {עמודות: 2}
+    {תיאור תמונה} {תמונה}
     {תחילת בית} ... {סוף בית}   and the same for פזמון, גשר, פתיחה, סיום, מעבר
     {פזמון}                     "repeat the chorus" marker
 
@@ -55,6 +58,7 @@ HE_DIRECTIVES = {
     "מילים": "lyricist", "לחן": "composer", "ביצוע": "performer", "ביצוע_מקורי": "performer",
     "סולם": "key", "קאפו": "capo", "טמפו": "tempo", "משקל": "time",
     "שפה": "lang", "פריטה": "strum", "הערה": "comment", "עמודות": "columns",
+    "תיאור_תמונה": "image_desc", "תמונה": "image",
     "פזמון": "chorus",
     **{f"תחילת_{he}": f"start_of_{en}" for he, en in HE_SECTIONS.items()},
     **{f"סוף_{he}": f"end_of_{en}" for he, en in HE_SECTIONS.items()},
@@ -69,7 +73,8 @@ def _directive_name(raw: str) -> str:
     return _ALIASES.get(key, key)
 
 
-_META = {"subtitle", "lyricist", "composer", "performer", "key", "capo", "tempo", "time", "columns"}
+_META = {"subtitle", "lyricist", "composer", "performer", "key", "capo", "tempo", "time", "columns",
+         "image_desc", "image"}
 
 
 class ParseError(ValueError):

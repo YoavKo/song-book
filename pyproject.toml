@@ -5,6 +5,7 @@ description = "Generate a printable PDF songbook (Hebrew and English) from plain
 requires-python = ">=3.11"
 dependencies = [
     "pillow",
+    "pypdf>=7.4.2",
     "tqdm",
 ]
 
@@ -19,9 +20,24 @@ packages = [
     # used directly by prototype/build_proto.py
     "latex", "l3kernel", "l3packages", "fontspec", "polyglossia", "bidi", "geometry",
     "tools", "graphics", "leadsheets", "guitarchordschemes", "pgf",
+    "beamer", "translator", "hyperref",  # prototype/build_slides.py
     # needed by those
     "amsfonts", "amsmath", "auxhook", "cm", "cnltx", "etexcmds", "etoolbox", "graphics-cfg",
     "graphics-def", "iftex", "infwarerr", "kvdefinekeys", "kvsetkeys", "l3backend",
     "ltxcmds", "musixtex-fonts", "pdftexcmds", "pgfopts", "translations", "trimspaces",
     "xcolor", "zref",
 ]
+
+# Slide images (songbook/images.py): a local Stable Diffusion model on the CPU.
+#   uv run --group images python -m songbook.images ...
+# Kept out of the default dependencies: the book and slides build without them.
+[dependency-groups]
+images = ["torch", "diffusers", "transformers", "accelerate"]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

@@ -163,3 +163,17 @@ song-book/
 - One page per song: each song's body is written to `songs/NNNN.tex` and `\fitsong` (expl3, in the preamble) `\input`s it into a minipage at several font sizes (11pt down to 6pt): per allowed column count, a binary search finds the largest size whose box fits `\textheight - \topskip`. An extra column must buy 1pt (2 columns at 11pt beats 1 column at 9.5pt, not 1 at 10pt). Nothing fits at 6pt: scaled down. The choice goes into the .aux (`\sbfitcache`), so the index's second pass does not search again. Sizes inside the song are relative (`\sbsmall`), so chords and credits shrink with the lyrics.
 - Each try resets leadsheets' `\g__leadsheets_song_id_int`; without that every try defines new song properties and the full book runs out of TeX's string pool.
 - `--fit-columns` now allows 1, 2 and 3 columns in that search (no extra LaTeX runs); otherwise only the given column count. Full imported book with `--fit-columns --index`: 446 pages (441 songs, 5 index), about 7 minutes; 1 song scaled below 6pt, 2 at 7–7.5pt in 3 columns.
+
+## Sing-along slides (2026-12-20)
+
+- `prototype/build_slides.py`: beamer 16:9, lyrics only, one slide per song. `\fitlyrics` searches 1–4 columns × 22pt..7pt (binary search per column count) for the largest size where the song fits and no line is wider than its column (`\lyricsline` measures every line); if none avoids wrapping it allows wrapping. Imported book: 441 slides in about 1m40s. Index slides only with `--index`.
+- Colour inside right-to-left paragraphs goes wrong with XeTeX + bidi (colour switches land on the wrong words, or the line's word order flips when a coloured box is in it). So slide headers and index rows are left-to-right paragraphs: `\songheadrtl` puts the number, `\texthebrew` title and counter at the right edge; the chorus colour is set in vertical mode inside its own minipage.
+- Beamer reads a `{` right after `\begin{frame}` as the frame title: frames start with `\relax`.
+- Lines that are musicians' notes but written as lyrics (not `{comment}`), e.g. "מעבר:", still show on the slides.
+- Slide images: `{image_desc}` (English) -> SD-Turbo on the CPU (`songbook/images.py`, ~30 s per 768x432 image, uv group `images` with the CPU PyTorch index) -> candidates -> `approve` writes `{image}`; slides draw it darkened (72%) behind the lyrics. The chord book ignores both fields.
+- Hebrew lyrics columns on slides: the hebrew environment must be opened inside `\fitlyrics`' measuring box (`\lyricsbegin`), else the columns run left to right.
+
+## Incremental builds (2026-12-20)
+
+- Every build writes `proto.csv` / `slides.csv` (file, title, song hash, build hash `code-tex-options`, git commit, printed page, PDF page). `--base OLD.pdf` typesets only added/changed songs and copies the other pages with pypdf (`songbook/incremental.py`); stale pages (other code, LaTeX packages or options) are reported with the cause and typeset again.
+- The book no longer needs a second XeLaTeX pass for the index: one page per song, so song n is page n+1 and the index prints the numbers directly (`\pageref` only with `--continuous`).
