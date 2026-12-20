@@ -1,0 +1,39 @@
+# Written by `python -m songbook.texdeps`; do not edit. TeX Live package revisions
+# used for the build (tree: project = .texmf, main = the TeX Live installation).
+texlive = "TeX Live (https://tug.org/texlive) version 2026"
+
+[packages]
+amsfonts = { revision = 77682, tree = "main" }
+amsmath = { revision = 78101, tree = "main" }
+auxhook = { revision = 77682, tree = "main" }
+bidi = { revision = 77682, tree = "main" }
+cm = { revision = 57963, tree = "main" }
+cnltx = { revision = 76924, tree = "project" }
+etexcmds = { revision = 78101, tree = "main" }
+etoolbox = { revision = 77682, tree = "main" }
+fontspec = { revision = 77682, tree = "main" }
+geometry = { revision = 78315, tree = "main" }
+graphics = { revision = 78282, tree = "main" }
+graphics-cfg = { revision = 41448, tree = "main" }
+graphics-def = { revision = 76719, tree = "main" }
+guitarchordschemes = { revision = 54512, tree = "project" }
+iftex = { revision = 77682, tree = "main" }
+infwarerr = { revision = 77682, tree = "main" }
+kvdefinekeys = { revision = 77682, tree = "main" }
+kvsetkeys = { revision = 77682, tree = "main" }
+l3backend = { revision = 78544, tree = "main" }
+l3kernel = { revision = 78545, tree = "main" }
+l3packages = { revision = 76637, tree = "main" }
+latex = { revision = 76924, tree = "main" }
+leadsheets = { revision = 61504, tree = "project" }
+ltxcmds = { revision = 77682, tree = "main" }
+musixtex-fonts = { revision = 65517, tree = "project" }
+pdftexcmds = { revision = 77682, tree = "main" }
+pgf = { revision = 79866, tree = "project" }
+pgfopts = { revision = 77682, tree = "project" }
+polyglossia = { revision = 78740, tree = "main" }
+tools = { revision = 76708, tree = "main" }
+translations = { revision = 77682, tree = "project" }
+trimspaces = { revision = 77682, tree = "project" }
+xcolor = { revision = 77682, tree = "main" }
+zref = { revision = 78317, tree = "main" }

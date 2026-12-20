@@ -14,20 +14,54 @@ Generate a printable PDF songbook from a directory of plain-text song files. Sup
 songbook build ./songs -o book.pdf        # planned CLI
 ```
 
+## Setup (Ubuntu)
+
+The build needs [uv](https://docs.astral.sh/uv/) (Python), XeLaTeX from [TinyTeX](https://yihui.org/tinytex/) (a small TeX Live installed in your home folder) and the GNU FreeFont fonts:
+
+```bash
+sudo apt install wget perl fontconfig fonts-freefont-ttf
+curl -LsSf https://astral.sh/uv/install.sh | sh                  # uv
+wget -qO- "https://yihui.org/tinytex/install-bin-unix.sh" | sh   # TinyTeX: xelatex, tlmgr
+```
+
+Open a new terminal afterwards, so `uv`, `xelatex` and `tlmgr` (in `~/.local/bin` or `~/bin`) are on the PATH. Ubuntu's own `texlive-*` apt packages do not work here: they have no TeX Live package database, so the build cannot check or install LaTeX packages.
+
+Dependencies are kept per project, like a virtual environment:
+
+| | Python | LaTeX |
+|---|---|---|
+| list of dependencies | `pyproject.toml` `[project] dependencies` | `pyproject.toml` `[tool.songbook.tex] packages` (and `fonts`) |
+| installed into | `.venv/` | `.texmf/` (used as `TEXMFHOME`) |
+| exact versions | `uv.lock` | `tex.lock` |
+| install | `uv sync` | `uv run python -m songbook.texdeps sync` |
+
+You rarely need to run either: `uv run` installs the Python packages, and the build checks the setup first, installs missing LaTeX packages into `.texmf`, and stops with the install commands when XeLaTeX, tlmgr or a font is missing. To check by hand:
+
+```bash
+uv run python -m songbook.texdeps check     # what is missing, and how to install it
+uv run python -m songbook.texdeps upgrade   # update the packages in .texmf, rewrite tex.lock
+```
+
+To add a LaTeX package, put its TeX Live name in `[tool.songbook.tex] packages`; the next build installs it.
+
+## Building
+
 Until the `songbook build` command exists, the prototype builds `prototype/proto.pdf`:
 
 ```bash
-python3 prototype/build_proto.py songs/                 # one column, each song on its own page
-python3 prototype/build_proto.py songs/ --columns 2     # lyrics in 2 (or 3) columns
-python3 prototype/build_proto.py songs/ --continuous   # no page break between songs
-python3 prototype/build_proto.py songs/ --lyrics-only  # words only: no chords, diagrams or strum
+uv run prototype/build_proto.py songs/                 # one column, each song on its own page
+uv run prototype/build_proto.py songs/ --columns 2     # lyrics in 2 (or 3) columns
+uv run prototype/build_proto.py songs/ --continuous   # no page break between songs
+uv run prototype/build_proto.py songs/ --lyrics-only  # words only: no chords, diagrams or strum
 ```
+
+Each song gets one page: chord diagrams in a column on the left, the title, credits and strum pattern at the top, then the lyrics at the largest font size (11pt down to 6pt) that fits the page. A song too long even at 6pt is scaled down to fit.
 
 Leave parts out with `--no-chords` (chord names over the lyrics; chords-only lines and Latin/number notes such as `2/4` go too), `--no-diagrams` and `--no-strum`. `--lyrics-only` sets all three. `--out-dir DIR` writes the PDF to another folder.
 
 `--auto-columns` picks the columns by song length: songs with more than 24 lyric lines get 2 columns, more than 48 get 3 (change the limits with `--long N` and `--very-long N`). A song's own `{columns: N}` tag still wins.
 
-`--fit-columns` measures instead: it lays the book out in 1, 2 and 3 columns, then gives each song the fewest columns that fit it on one page (or, if none does, the layout with the fewest pages). It takes three extra LaTeX runs. Song tags still win.
+`--fit-columns` also picks the number of columns: it tries each song in 1, 2 and 3 columns and uses the one that gives the largest font, where each extra column has to gain at least 1pt. Song tags still win.
 
 `--page-numbers` puts a page number at the bottom of each page. `--index` adds an index at the start of the book: song name, performer and page, sorted by name, with Hebrew and English songs in separate lists. It turns on page numbers; the index pages are numbered i, ii, … so the first song is page 1.
 
@@ -48,7 +82,7 @@ Leave parts out with `--no-chords` (chord names over the lyrics; chords-only lin
 
 In the PDF this song looks like this:
 
-<img src="docs/example/example-song.png" alt="Example Song rendered: title, credits, chords over the lyrics, guitar chord diagrams for Am, F, C and G, and the strum arrows" width="420">
+<img src="docs/example/example-song.png" alt="Example Song rendered: Am, F, C and G chord diagrams in a column on the left; title, credits with the strum arrows beside them, and chords over the lyrics" width="560">
 
 (Source: [docs/example/example-song.cho](docs/example/example-song.cho).)
 
@@ -127,7 +161,7 @@ See `songs/` for examples.
 
 In the PDF (right to left; chord names, diagrams and strum arrows stay left to right):
 
-<img src="docs/example/hava-nagila.png" alt="הבה נגילה rendered right to left: title, credits, verse and chorus with chords over the words, Dm/E/Am chord diagrams, and the strum arrows" width="360">
+<img src="docs/example/hava-nagila.png" alt="הבה נגילה rendered right to left: Am/E/Dm chord diagrams in a column on the left; title, credits with the strum arrows at the top left, verse and chorus with chords over the words" width="560">
 
 ## Tests
 

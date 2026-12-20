@@ -1,0 +1,27 @@
+[project]
+name = "song-book"
+version = "0.1.0"
+description = "Generate a printable PDF songbook (Hebrew and English) from plain-text song files"
+requires-python = ">=3.11"
+dependencies = [
+    "pillow",
+    "tqdm",
+]
+
+# LaTeX dependencies: TeX Live package names, installed into ./.texmf (TEXMFHOME) by
+#   uv run python -m songbook.texdeps sync
+# The build runs that by itself when a package is missing. Revisions go to tex.lock.
+# The XeTeX engine comes with TinyTeX / TeX Live. `fonts` are checked with fc-list
+# (Ubuntu: sudo apt install fonts-freefont-ttf).
+[tool.songbook.tex]
+fonts = ["FreeSerif", "FreeSans", "FreeMono"]
+packages = [
+    # used directly by prototype/build_proto.py
+    "latex", "l3kernel", "l3packages", "fontspec", "polyglossia", "bidi", "geometry",
+    "tools", "graphics", "leadsheets", "guitarchordschemes", "pgf",
+    # needed by those
+    "amsfonts", "amsmath", "auxhook", "cm", "cnltx", "etexcmds", "etoolbox", "graphics-cfg",
+    "graphics-def", "iftex", "infwarerr", "kvdefinekeys", "kvsetkeys", "l3backend",
+    "ltxcmds", "musixtex-fonts", "pdftexcmds", "pgfopts", "translations", "trimspaces",
+    "xcolor", "zref",
+]

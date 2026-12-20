@@ -18,6 +18,7 @@ from songbook.chords import SCHEME_SETUP, diagram_tex, tex_label  # noqa: E402
 from songbook.model import Song  # noqa: E402
 from songbook.parser import parse_dir  # noqa: E402
 from songbook.strum import strum_tex  # noqa: E402
+from songbook.texdeps import ensure as ensure_tex_packages  # noqa: E402
 
 _SPECIAL = {c: "\\" + c for c in "&%$#_{}"}
 _SPECIAL.update({"~": r"\textasciitilde{}", "^": r"\textasciicircum{}", "\\": r"\textbackslash{}"})
@@ -79,36 +80,58 @@ def line_tex(line, chords: bool = True) -> str | None:
     return "".join(parts)
 
 
-def diagrams_tex(chords: list[str], full_row: int = 6, max_row: int = 10) -> str:
-    """Chord diagrams in rows. Up to `full_row` chords keep full size; with more, the
-    diagrams shrink so up to `max_row` share a row (more than that wrap to a new row)."""
-    per = max(full_row, min(len(chords), max_row))
-    scale = min(1.0, (full_row + 0.5) / per)
-    width = f"{0.95 / per:.4f}\\linewidth"      # the spaces between boxes are break points
-    boxes = [r"\parbox[t]{" + width + r"}{\centering\scalebox{" + f"{scale:.2f}" + "}{"
-             + diagram_tex(c) + r"}\vspace{3mm}}" for c in chords]
-    return r"\noindent " + "\n".join(boxes) + r"\par\medskip"
+# chord diagram size at scale 1 (pt, from guitarchordschemes with SCHEME_SETUP)
+DIAG_W, DIAG_H = 44.0, 72.5
+DIAG_GAP = 6.0          # pt between diagram rows
+COLUMN_H = 725.0        # pt of page height the diagram column may use (\textheight ~745pt, less \topskip)
 
 
-def song_tex(song: Song, columns: int = 1, page_break: bool = True, chords: bool = True,
-             diagrams: bool = True, strum: bool = True, label: str | None = None) -> str:
-    """LaTeX for one song. `columns` is the book default; {columns: N} in the song overrides it.
+def diagram_column(chords: list[str], scale: float = 0.7, min_scale: float = 0.5) -> tuple[str, float]:
+    """Chord diagrams stacked in a column for the left side of the page: one diagram per row,
+    two side by side when one column would be taller than the page; with very many chords
+    the diagrams shrink (down to `min_scale`). Returns (LaTeX, column width in pt)."""
+    n = len(chords)
+    while True:
+        rows = max(1, int((COLUMN_H + DIAG_GAP) // (DIAG_H * scale + DIAG_GAP)))
+        across = -(-n // rows)
+        if across <= 2 or scale <= min_scale:
+            break
+        scale = round(scale - 0.05, 2)
+    cell = DIAG_W * scale + 4
+    rows_tex = []
+    for i in range(0, n, across):
+        cells = "".join(r"\parbox[t]{" + f"{cell:.1f}pt" + r"}{\centering\scalebox{" + f"{scale:.2f}" + "}{"
+                        + diagram_tex(c) + "}}" for c in chords[i:i + across])
+        rows_tex.append(r"\noindent " + cells + r"\par")
+    tex = (r"\begin{minipage}[t]{" + f"{cell * across:.1f}pt" + r"}\vspace{0pt}" + "\n"
+           + ("\n" + r"\vspace{" + f"{DIAG_GAP:.0f}pt" + "}\n").join(rows_tex) + "\n\\end{minipage}")
+    return tex, cell * across
 
-    chords / diagrams / strum: show chord names over the lyrics, chord diagrams, strum arrows.
-    """
+
+# Font sizes (pt) for the lyrics, largest first; \fitsong uses the largest that fits the page.
+SIZES = (11, 10.5, 10, 9.5, 9, 8.5, 8, 7.5, 7, 6.5, 6)
+
+
+def song_body_tex(song: Song, chords: bool = True, strum: bool = True) -> str:
+    """The song's own file: title, credits + strum, lyrics. Typeset by \\fitsong at the size
+    in \\songsize with \\songcols lyrics columns."""
     lab = LABELS[song.lang]
-    cols = int(song.meta.get("columns", columns))
     credits = r" \\ ".join(f"{lab[k]}: {ltr(song.meta[k])}" for k in ("lyricist", "composer", "performer")
                             if k in song.meta)
     out = ["\\begin{song}{title={%s}}" % esc(song.title)]
-    if label:
-        out.insert(0, f"\\label{{{label}}}")      # page number for the index
-    if credits:
-        out.append(r"{\small\itshape " + credits + r"\par}\medskip")
-    if cols > 1:
-        # bidi: Hebrew reads its columns right to left
-        out.append(r"\RTLmulticolcolumns" if song.rtl else r"\LTRmulticolcolumns")
-        out.append(f"\\begin{{multicols}}{{{cols}}}")
+    pats = song.strum if strum else []
+    if credits or pats:
+        # credits at the start of the line, strum pattern(s) at its far end (left in Hebrew)
+        out.append(r"\noindent\begin{minipage}[t]{0.48\linewidth}\vspace{0pt}{\sbsmall\itshape "
+                   + credits + r"\par}\end{minipage}\hfill")
+        if pats:
+            out.append(r"\begin{minipage}[t]{0.5\linewidth}\vspace{0pt}\raggedleft"
+                       if not song.rtl else r"\begin{minipage}[t]{0.5\linewidth}\vspace{0pt}\raggedright")
+            out.append(r" \\[2pt]".join(r"{\sbsmall\sffamily\bfseries " + lab["strum"] + r"}\enspace\scalebox{\songscale}{"
+                                        + strum_tex(p) + "}" for p in pats))
+            out.append(r"\end{minipage}")
+        out.append(r"\par\medskip")
+    out.append(r"\songcolsbegin")
     for sec in song.sections:
         if sec.kind == "chorus-ref":
             out.append(r"\noindent\textit{(" + lab["chorus-ref"] + r")}\par\medskip")
@@ -120,27 +143,36 @@ def song_tex(song: Song, columns: int = 1, page_break: bool = True, chords: bool
         out.append(f"\\begin{{{env}}}")
         out.append(" \\\\\n".join(lines))
         out.append(f"\\end{{{env}}}")
-    if cols > 1:
-        out.append(r"\end{multicols}")
+    out.append(r"\songcolsend")
     out.append(r"\end{song}")
-    show_diagrams = diagrams and bool(song.chords)
-    show_strum = strum and bool(song.strum)
-    if show_diagrams or show_strum:
-        # chord + strum block at the bottom of the song's last page, below a thin line;
-        # a minipage keeps the line, diagrams and arrows together on one page
-        out.append(r"\vfill" if page_break else r"\bigskip")
-        out.append(r"\noindent\begin{minipage}{\linewidth}\rule{\linewidth}{0.4pt}\par\medskip")
-        if show_diagrams:
-            out.append(diagrams_tex(song.chords))
-        for pat in (song.strum if strum else []):
-            out.append(r"\noindent\hspace*{0.5cm}{\small\sffamily\bfseries " + lab["strum"] + r"}\quad "
-                       + strum_tex(pat) + r"\par\medskip")
-        out.append(r"\end{minipage}")
-    if label:
-        out.append(f"\\label{{{label}-end}}")    # last page of the song (for --fit-columns)
-    out.append(r"\clearpage" if page_break else r"\bigskip")
     body = "\n".join(out) + "\n"
-    return "\\begin{hebrew}\n" + body + "\\end{hebrew}\n" if song.rtl else body
+    if song.rtl:
+        # bidi: Hebrew reads its columns right to left
+        body = "\\begin{hebrew}\\RTLmulticolcolumns\n" + body + "\\end{hebrew}\n"
+    return body
+
+
+def song_tex(file: str, song: Song, columns: int | None = 1, page_break: bool = True,
+             diagrams: bool = True, label: str | None = None) -> str:
+    """Main-file LaTeX for one song: chord diagram column on the left, the song (from `file`)
+    to its right at the largest font size that fits one page.
+
+    `columns`: lyrics columns, None = try 1, 2 and 3 (a song's {columns: N} always wins)."""
+    cols = [int(song.meta["columns"])] if "columns" in song.meta else [columns] if columns else [1, 2, 3]
+    out = []
+    if label:
+        out.append(f"\\label{{{label}}}")       # page number for the index
+    out.append(r"\noindent")
+    if diagrams and song.chords:
+        col, width = diagram_column(song.chords)
+        out.append(col + r"\hspace{0.5cm}%")
+        main = rf"\dimexpr\linewidth-{width:.1f}pt-0.5cm\relax"
+    else:
+        main = r"\linewidth"
+    sizes = ",".join(map(str, SIZES))
+    out.append(rf"\fitsong{{{file}}}{{{main}}}{{{sizes}}}{{{','.join(map(str, cols))}}}\par")
+    out.append(r"\clearpage" if page_break else r"\bigskip")
+    return "\n".join(out) + "\n"
 
 
 def _sort_key(title: str) -> str:
@@ -165,7 +197,7 @@ def index_tex(songs: list[Song]) -> str:
 
 
 PREAMBLE = r"""\documentclass[12pt,oneside]{book}
-\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage[a4paper,margin=1.5cm,bottom=2cm]{geometry}
 \usepackage{fontspec}
 \usepackage{polyglossia}
 \setmainlanguage{english}
@@ -178,91 +210,198 @@ PREAMBLE = r"""\documentclass[12pt,oneside]{book}
 \newfontfamily\hebrewfontsf[Script=Hebrew]{FreeSans}
 \newfontfamily\hebrewfonttt[Script=Hebrew]{FreeMono}
 \usepackage{multicol}
-\setlength{\columnsep}{1cm}
+\setlength{\columnsep}{0.8cm}
+\usepackage{graphicx}
 \usepackage{leadsheets}
 \usepackage{guitarchordschemes}
 \usetikzlibrary{arrows.meta}
 % leadsheets 0.7 never declares this property (breaks on current LaTeX kernels)
 \ExplSyntaxOn
 \leadsheets_define_property:n {height}
-% keep chord names left-to-right inside Hebrew songs (else "Dm6" prints as "6Dm")
-\cs_set:Npn \leadsheets_chord_print:n #1 { \LR{\small\bfseries\sffamily #1} }
+% \fitsong{file}{width}{sizes}{columns}: typeset the song in `file` (\input again for each
+% try, so leadsheets' ^ shortcut works) in a box `width` wide. For each allowed number of lyrics
+% columns, a binary search finds the largest font size (pt, from `sizes`, largest first) whose
+% box fits the page height. The winner has the largest size, counting each extra column as 1pt
+% less (ties: fewer columns). When nothing fits, the smallest size is scaled down to the page.
+\newsavebox\songbox
+\dim_new:N \l__sb_height_dim
+\int_new:N \l__sb_id_int
+\int_new:N \l__sb_lo_int
+\int_new:N \l__sb_hi_int
+\int_new:N \l__sb_mid_int
+\int_new:N \l__sb_top_int
+\seq_new:N \l__sb_sizes_seq
+\fp_new:N \l__sb_best_fp
+\tl_new:N \l__sb_best_size_tl
+\tl_new:N \l__sb_best_cols_tl
+\cs_new_protected:Npn \__sb_try:nnnn #1 #2 #3 #4 % size, columns, file, width
+  {
+    % reuse the song id, so leadsheets does not define new properties for every try
+    \int_gset_eq:NN \g__leadsheets_song_id_int \l__sb_id_int
+    \tl_set:Nn \songsize {#1}
+    \tl_set:Nx \songscale { \fp_eval:n { #1 / 11 } }
+    \int_compare:nNnTF {#2} > 1
+      { \cs_set:Npn \songcolsbegin { \begin{multicols}{#2} }
+        \cs_set:Npn \songcolsend { \end{multicols} } }
+      { \cs_set_eq:NN \songcolsbegin \relax \cs_set_eq:NN \songcolsend \relax }
+    \sbox \songbox
+      { \begin{minipage}[t]{#4} \vspace{0pt}
+          \fontsize{#1pt}{\fp_eval:n { 1.2 * #1 }pt}\selectfont
+          \input{#3}
+        \end{minipage} }
+    \dim_set:Nn \l__sb_height_dim { \box_ht:N \songbox + \box_dp:N \songbox }
+  }
+\prg_new_conditional:Npnn \__sb_fits: { TF }
+  {
+    \dim_compare:nNnTF { \l__sb_height_dim } > { \textheight - \topskip - 2pt }
+      { \prg_return_false: } { \prg_return_true: }
+  }
+\NewDocumentCommand \fitsong { m m m m }
+  {
+    \int_set_eq:NN \l__sb_id_int \g__leadsheets_song_id_int
+    \seq_set_from_clist:Nn \l__sb_sizes_seq {#3}
+    \cs_if_exist:cTF { sbfit@#1@s }
+      {
+        % found by an earlier pass of this build (the .aux file)
+        \tl_set:Nx \l__sb_best_size_tl { \use:c { sbfit@#1@s } }
+        \tl_set:Nx \l__sb_best_cols_tl { \use:c { sbfit@#1@c } }
+      }
+      { \__sb_search:nnn {#1} {#2} {#4} }
+    \__sb_try:nnnn { \l__sb_best_size_tl } { \l__sb_best_cols_tl } {#1} {#2}
+    \sbsavefit {#1} { \l__sb_best_size_tl } { \l__sb_best_cols_tl }
+    \__sb_fits:TF
+      {
+        \typeout{fitsong:~#1:~\l__sb_best_size_tl pt,~\l__sb_best_cols_tl\space col}
+        \usebox \songbox
+      }
+      {
+        \typeout{fitsong:~#1~does~not~fit~one~page;~scaled~down}
+        \scalebox { \fp_eval:n { \dim_to_fp:n { \textheight - \topskip - 2pt } / \dim_to_fp:n { \l__sb_height_dim } } }
+          { \usebox \songbox }
+      }
+    \int_gset:Nn \g__leadsheets_song_id_int { \l__sb_id_int + 1 }
+  }
+\cs_new_protected:Npn \__sb_search:nnn #1 #2 #3 % file, width, columns
+  {
+    \fp_set:Nn \l__sb_best_fp { -inf }
+    \tl_clear:N \l__sb_best_size_tl
+    \clist_map_inline:nn {#3}
+      {
+        % search only the sizes that would beat the best so far (sizes 1 .. hi-1)
+        \int_set:Nn \l__sb_hi_int { 1 }
+        \seq_map_inline:Nn \l__sb_sizes_seq
+          { \fp_compare:nNnT { ####1 - (##1 - 1) } > { \l__sb_best_fp } { \int_incr:N \l__sb_hi_int } }
+        \int_set_eq:NN \l__sb_top_int \l__sb_hi_int
+        \int_set:Nn \l__sb_lo_int { 1 }
+        \int_while_do:nNnn { \l__sb_lo_int } < { \l__sb_hi_int }
+          {
+            \int_set:Nn \l__sb_mid_int { \int_div_truncate:nn { \l__sb_lo_int + \l__sb_hi_int } { 2 } }
+            \__sb_try:nnnn { \seq_item:Nn \l__sb_sizes_seq { \l__sb_mid_int } } {##1} {#1} {#2}
+            \__sb_fits:TF
+              { \int_set_eq:NN \l__sb_hi_int \l__sb_mid_int }
+              { \int_set:Nn \l__sb_lo_int { \l__sb_mid_int + 1 } }
+          }
+        \int_compare:nNnT { \l__sb_lo_int } < { \l__sb_top_int }
+          {
+            \fp_set:Nn \l__sb_best_fp { \seq_item:Nn \l__sb_sizes_seq { \l__sb_lo_int } - (##1 - 1) }
+            \tl_set:Nx \l__sb_best_size_tl { \seq_item:Nn \l__sb_sizes_seq { \l__sb_lo_int } }
+            \tl_set:Nn \l__sb_best_cols_tl {##1}
+          }
+      }
+    \tl_if_empty:NT \l__sb_best_size_tl
+      {
+        % nothing fits: smallest size, most columns (then scaled down)
+        \tl_set:Nx \l__sb_best_size_tl { \seq_item:Nn \l__sb_sizes_seq { -1 } }
+        \tl_set:Nx \l__sb_best_cols_tl { \clist_item:nn {#3} { -1 } }
+      }
+  }
 \ExplSyntaxOff
 % disable-measuring: leadsheets would measure each song in a box, which multicols forbids
-\setleadsheets{disable-measuring, chords/format=\small\bfseries\sffamily, verse/numbered=false,
-  chorus/label-format=\small\itshape}
+\setleadsheets{disable-measuring, title-template=sbtitle, chords/format=\sbsmall\bfseries\sffamily,
+  verse/numbered=false, chorus/label-format=\sbsmall\itshape}
 \DeclareTranslation{hebrew}{leadsheets/chorus}{פזמון}
 \DeclareTranslation{hebrew}{leadsheets/verse}{בית}
 \DeclareTranslation{hebrew}{leadsheets/bridge}{גשר}
+% a bit smaller than the current font (chords over the lyrics, credits)
+\makeatletter
+\newcommand\sbsmall{\fontsize{\fpeval{0.88*\f@size}pt}{\fpeval{1.06*\f@size}pt}\selectfont}
+% \fitsong's choice (size, columns) per song file, kept in the .aux for the next pass
+\newcommand\sbsavefit[3]{\immediate\write\@auxout{\string\sbfitcache{#1}{#2}{#3}}}
+\newcommand\sbfitcache[3]{\expandafter\gdef\csname sbfit@#1@s\endcsname{#2}%
+  \expandafter\gdef\csname sbfit@#1@c\endcsname{#3}}
+\makeatother
+% song title: large and bold, whatever size the lyrics are set in
+\definesongtitletemplate{sbtitle}{\noindent{\fontsize{22pt}{26pt}\selectfont\bfseries
+  \songproperty{title}\par}\medskip}
 @SCHEME@
 \pagestyle{@PAGESTYLE@}
 \begin{document}
 """
 
-def book_tex(songs: list[Song], cols: list[int], opts, index: bool, labels: bool) -> str:
+def book_tex(songs: list[Song], cols: list[int | None], opts, index: bool) -> tuple[str, dict[str, str]]:
+    """The main LaTeX file and the song files it inputs ({path: LaTeX})."""
     tex = PREAMBLE.replace("@SCHEME@", SCHEME_SETUP).replace(
         "@PAGESTYLE@", "plain" if opts.page_numbers else "empty")
     if index:
         # index pages are numbered i, ii, ...; the first song is page 1
         tex += "\\frontmatter\n" + index_tex(songs) + "\\mainmatter\n"
-    tex += "".join(song_tex(s, c, not opts.continuous, chords=not opts.no_chords,
-                            diagrams=not opts.no_diagrams, strum=not opts.no_strum,
-                            label=f"song:{n}" if labels else None)
-                   for n, (s, c) in enumerate(zip(songs, cols)))
-    return tex + "\\end{document}\n"
+    files = {}
+    for n, (s, c) in enumerate(zip(songs, cols)):
+        name = f"songs/{n:04d}.tex"
+        files[name] = song_body_tex(s, chords=not opts.no_chords, strum=not opts.no_strum)
+        tex += song_tex(name, s, c, not opts.continuous, diagrams=not opts.no_diagrams,
+                        label=f"song:{n}" if index else None)
+    return tex + "\\end{document}\n", files
 
 
-def run_xelatex(tex: str, out: Path, passes: int = 1, keep_aux: bool = False) -> int:
+def run_xelatex(tex: str, files: dict[str, str], out: Path, passes: int = 1) -> int:
     out.mkdir(parents=True, exist_ok=True)
     (out / "proto.tex").write_text(tex, encoding="utf8")
+    if (out / "songs").is_dir():
+        for old in (out / "songs").glob("*.tex"):
+            old.unlink()
+    for name, body in files.items():
+        (out / name).parent.mkdir(parents=True, exist_ok=True)
+        (out / name).write_text(body, encoding="utf8")
     env = dict(os.environ, TEXMFHOME=os.environ.get("TEXMFHOME", str(ROOT / ".texmf")))
     # a stale .aux (e.g. from an interrupted build) can break the first pass
     (out / "proto.aux").unlink(missing_ok=True)
-    for _ in range(passes):
-        r = subprocess.run(["xelatex", "-interaction=nonstopmode", "proto.tex"], cwd=out, env=env,
-                           capture_output=True, text=True)
-        if r.returncode != 0:
+    songs = sum(1 for name in files if name.startswith("songs/"))
+    for n in range(passes):
+        rc = _xelatex_with_progress(out, env, songs, f"LaTeX pass {n + 1}/{passes}")
+        if rc != 0:
             break
-    if r.returncode != 0:
+    if rc != 0:
         (out / "proto.log").replace(out / "proto-failed.log")
     for ext in ("aux", "log", "out"):
-        if not (keep_aux and ext == "aux"):
-            (out / f"proto.{ext}").unlink(missing_ok=True)
-    return r.returncode
+        (out / f"proto.{ext}").unlink(missing_ok=True)
+    return rc
 
 
-_NEWLABEL = re.compile(r"\\newlabel\{song:(\d+)(-end)?\}\{\{[^{}]*\}\{(\d+)\}")
-
-
-def song_pages(aux: Path) -> dict[int, int]:
-    """Pages each song takes, from its start and end labels in a .aux file."""
-    start, end = {}, {}
-    for m in _NEWLABEL.finditer(aux.read_text(encoding="utf8", errors="replace")):
-        (end if m.group(2) else start)[int(m.group(1))] = int(m.group(3))
-    return {n: end[n] - start[n] + 1 for n in start if n in end}
-
-
-def fit_columns(songs: list[Song], opts, out: Path) -> list[int]:
-    """Lay the book out in 1, 2 and 3 columns; give each song the fewest columns that put it
-    on one page, else the layout with the fewest pages. Songs with {columns: N} keep it."""
-    from concurrent.futures import ThreadPoolExecutor
-
-    def measure(c: int) -> dict[int, int]:
-        d = out / f"fit-{c}col"
-        if run_xelatex(book_tex(songs, [c] * len(songs), opts, False, True), d, keep_aux=True):
-            print(f"warning: the {c}-column measuring build had LaTeX errors")
-        return song_pages(d / "proto.aux")
-
-    with ThreadPoolExecutor(3) as ex:
-        pages = dict(zip((1, 2, 3), ex.map(measure, (1, 2, 3))))
-    cols = []
-    for n, song in enumerate(songs):
-        if "columns" in song.meta:
-            cols.append(int(song.meta["columns"]))
-            continue
-        options = [(pages[c].get(n, 99), c) for c in (1, 2, 3)]
-        cols.append(min(options)[1])            # fewest pages, then fewest columns
-    return cols
+def _xelatex_with_progress(out: Path, env: dict, songs: int, desc: str) -> int:
+    """Run XeLaTeX once on proto.tex; show a progress bar over the songs (tqdm if installed),
+    counted from the "fitsong:" lines \\fitsong writes to the terminal."""
+    proc = subprocess.Popen(["xelatex", "-interaction=nonstopmode", "proto.tex"], cwd=out, env=env,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    try:
+        from tqdm import tqdm
+        bar = tqdm(total=songs, desc=desc, unit="song")
+    except ImportError:
+        bar = None
+    done = 0
+    for line in proc.stdout:
+        if line.startswith("fitsong:"):
+            done += 1
+            if bar is not None:
+                bar.update(1)
+            elif done % 25 == 0 or done == songs:
+                print(f"\r{desc}: {done}/{songs} songs", end="", flush=True, file=sys.stderr)
+    rc = proc.wait()
+    if bar is not None:
+        bar.close()
+    elif done:
+        print(file=sys.stderr)
+    return rc
 
 
 if __name__ == "__main__":
@@ -283,8 +422,8 @@ if __name__ == "__main__":
     ap.add_argument("--long", type=int, default=24, help="lyric lines above which a song gets 2 columns")
     ap.add_argument("--very-long", type=int, default=48, help="lyric lines above which a song gets 3 columns")
     ap.add_argument("--fit-columns", action="store_true",
-                    help="measure each song in 1, 2 and 3 columns and use the fewest columns that "
-                         "fit it on one page (slower: three extra LaTeX runs)")
+                    help="try each song in 1, 2 and 3 columns and use the one that fits it on one "
+                         "page in the largest font (an extra column must gain 1pt)")
     ap.add_argument("--page-numbers", action="store_true", help="page number at the bottom of each page")
     ap.add_argument("--index", action="store_true",
                     help="index at the start: song name, performer, page (implies --page-numbers)")
@@ -295,8 +434,7 @@ if __name__ == "__main__":
         args.no_chords = args.no_diagrams = args.no_strum = True
     if args.index:
         args.page_numbers = True
-    if args.fit_columns and args.continuous:
-        ap.error("--fit-columns needs a page break between songs (drop --continuous)")
+    ensure_tex_packages()     # install missing LaTeX packages into .texmf (see pyproject.toml)
     out = Path(args.out_dir)
     songs = parse_dir(args.songs_dir)
     for song in songs:
@@ -304,8 +442,7 @@ if __name__ == "__main__":
             print("warning:", w)
 
     if args.fit_columns:
-        cols = fit_columns(songs, args, out)
-        print("columns:", ", ".join(f"{c}: {cols.count(c)} songs" for c in (1, 2, 3)))
+        cols = [None] * len(songs)
     elif args.auto_columns:
         cols = []
         for song in songs:
@@ -314,7 +451,7 @@ if __name__ == "__main__":
     else:
         cols = [args.columns] * len(songs)
 
-    rc = run_xelatex(book_tex(songs, cols, args, args.index, args.index), out,
+    rc = run_xelatex(*book_tex(songs, cols, args, args.index), out,
                      passes=2 if args.index else 1)    # the index needs a second pass
     print(("OK " if rc == 0 else "FAILED ") + str(out / "proto.pdf"))
     sys.exit(rc)
